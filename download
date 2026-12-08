@@ -1,0 +1,15 @@
+# Gizli bilgiler: ASLA commit etmeyin
+.streamlit/secrets.toml
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Loglar (klasör kalır, içerik gitmez)
+logs/*
+!logs/.gitkeep
+
+.DS_Store
