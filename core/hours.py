@@ -9,27 +9,25 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from .constants import (
-    AREFE_EXIT_HOURS, BAYRAM_EXIT_HOURS, BAYRAM_WORKED_HOURS, DAY_AREFE,
-    DAY_BAYRAM, SHIFT_HOURS,
-)
+from .constants import DAY_AREFE, DAY_BAYRAM
 from .models import Context, Person
 from .schedule import iter_days, month_bounds, worked_dates
+from .settings import DEFAULT_RULES, Rules
 
 
-def day_hours(day_type: str, worked: bool, exit_day: bool) -> tuple:
+def day_hours(day_type: str, worked: bool, exit_day: bool, rules: Rules = DEFAULT_RULES) -> tuple:
     """(normal_saat, bayram_arefe_saat) döndürür."""
     normal = holiday = 0
     if worked:
         if day_type == DAY_BAYRAM:
-            holiday += BAYRAM_WORKED_HOURS
+            holiday += rules.bayram_worked_hours
         else:
-            normal += SHIFT_HOURS
+            normal += rules.shift_hours
     if exit_day:
         if day_type == DAY_AREFE:
-            holiday += AREFE_EXIT_HOURS
+            holiday += rules.arefe_exit_hours
         elif day_type == DAY_BAYRAM:
-            holiday += BAYRAM_EXIT_HOURS
+            holiday += rules.bayram_exit_hours
     return normal, holiday
 
 
@@ -42,7 +40,7 @@ def month_summary(person: Person, year: int, month: int, ctx: Context) -> dict:
         w = d in worked
         e = (d - timedelta(days=1)) in worked
         dtype = ctx.calendar.day_type(d)
-        n, h = day_hours(dtype, w, e)
+        n, h = day_hours(dtype, w, e, ctx.rules)
         shifts += w
         normal_total += n
         holiday_total += h
