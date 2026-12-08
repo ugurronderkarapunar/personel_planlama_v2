@@ -62,6 +62,7 @@ class Fake:
     def radio(self, label, options, index=0, **k): return self._pick(options, index)
     def multiselect(self, label, options, default=None, **k): return list(default or [])
     def text_input(self, label, value="", **k): return value or "yeni isim soyisim"
+    def number_input(self, label, value=0, **k): return value
     def text_area(self, label, value="", **k): return value
     def checkbox(self, label, value=False, **k): return value
     def date_input(self, label, value=None, **k): return value or date.today()
@@ -135,12 +136,26 @@ if __name__ == "__main__":
         try:
             status, _ = run_page(page, Repo(Broken()))
             print(f"[db bozuk] {page:24s} {status}")
-            if page.endswith(("7_yedek_hatalar.py",)):
+            if page.endswith(("7_yedek_hatalar.py", "13_ayarlar.py")):  # tanı sayfaları açık kalır
                 continue
             assert status == "stop", f"{page} durmadı: {status}"
         except Exception as exc:  # noqa: BLE001
             failed += 1
             print(f"[db bozuk] {page:24s} HATA: {type(exc).__name__}: {exc}")
+    # Yeni özelliklerin düğme akışları
+    repo = seeded_repo()
+    st_, fk = run_page("pages/11_raporlar.py", repo, press={"hazırla"})
+    built = [k for k in fk.session_state if str(k).startswith("rep_")]
+    print("raporlar:", st_, "uretilen:", len(built))
+    assert len(built) == 4 and all(fk.session_state[k][:2] in (b"%P", b"PK") for k in built)
+    st_, _ = run_page("pages/13_ayarlar.py", repo, press={"Kuralları kaydet"})
+    print("ayarlar kaydet:", st_, repo.settings().get("monthly_capacity"))
+    assert repo.settings().get("monthly_capacity") == "72"
+    st_, _ = run_page("pages/13_ayarlar.py", repo, press={"Dosyadaki bayramları"})
+    print("takvim ice aktar:", st_, len(repo.holidays()))
+    assert len(repo.holidays()) > 20
+    st_, _ = run_page("pages/10_cok_gunlu_plan.py", repo, press={"Planı hazırla", "Planı kaydet"})
+    print("cok gunlu plan:", st_, "atama:", len(repo.assignments()))
     # Öneri akışı: "Aday öner" -> "Seç" -> atama kaydı
     repo = seeded_repo()
     st_, _ = run_page("pages/5_oneri.py", repo, press={"Aday öner", "Seç"})
