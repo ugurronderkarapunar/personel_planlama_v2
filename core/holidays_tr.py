@@ -37,6 +37,16 @@ class HolidayCalendar:
         except (OSError, ValueError, KeyError) as exc:
             raise AppError("ERR-PLN-005", str(exc)) from exc
 
+    @classmethod
+    def from_rows(cls, rows) -> "HolidayCalendar":
+        """Veritabanı satırlarından ({'date','type'}) takvim kurar."""
+        cal = cls()
+        for r in rows:
+            raw = r.get("holiday_date") or r.get("date")
+            d = raw if isinstance(raw, date) else date.fromisoformat(str(raw)[:10])
+            cal._entries.setdefault(d, set()).add(r["type"])
+        return cal
+
     def day_type(self, d: date) -> str:
         kinds = self._entries.get(d)
         if not kinds:
