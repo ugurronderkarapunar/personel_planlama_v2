@@ -11,7 +11,7 @@ from core.errors import ERROR_CODES, AppError, ValidationError, configure_sink, 
 from core.holidays_tr import HolidayCalendar
 from db.client import make_client, read_credentials
 from db.repo import Repo
-from services.context_builder import build_context
+from services.context_builder import build_context, load_calendar
 
 DAY_TYPE_LABEL = {"normal": "Normal gün", "arefe": "Arefe", "bayram": "Bayram / resmi tatil"}
 
@@ -67,10 +67,10 @@ def get_repo() -> Repo:
         st.stop()
 
 
-@st.cache_resource
 def get_calendar() -> HolidayCalendar:
+    """Önce veritabanındaki takvim, yoksa config/holidays.json."""
     try:
-        return HolidayCalendar.from_file()
+        return load_calendar(get_repo())
     except Exception as exc:  # noqa: BLE001
         show_error(exc)
         return HolidayCalendar()
@@ -110,3 +110,14 @@ def weekday_label(i: int) -> str:
 def day_badge(day_type: str) -> str:
     cls = day_type if day_type in ("arefe", "bayram") else ""
     return f'<span class="pp-badge {cls}">{DAY_TYPE_LABEL[day_type]}</span>'
+
+
+def fmt_ts(value) -> str:
+    """Supabase zaman damgasını İstanbul saatine çevirip gün.ay.yıl saat:dakika yazar."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    try:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        return dt.astimezone(ZoneInfo("Europe/Istanbul")).strftime("%d.%m.%Y %H:%M")
+    except Exception:  # noqa: BLE001
+        return str(value)[:16]
