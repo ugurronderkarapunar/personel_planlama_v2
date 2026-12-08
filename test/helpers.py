@@ -19,7 +19,7 @@ def person(id, name, role="Yağcı", status="İzinci", **kw):
 
 
 def make_ctx(people=(), ships=None, leaves=(), opinions=(), assignments=(),
-             ship_machines=None, history=None, calendar=None):
+             ship_machines=None, history=None, calendar=None, rules=None):
     ships = ships or [Ship(1, "GEMİ A"), Ship(2, "GEMİ B")]
     return Context(
         people={p.id: p for p in people},
@@ -27,4 +27,5 @@ def make_ctx(people=(), ships=None, leaves=(), opinions=(), assignments=(),
         calendar=calendar or HolidayCalendar(),
         leaves=list(leaves), opinions=list(opinions), assignments=list(assignments),
         ship_machines=ship_machines or {}, history=history or {},
+        **({'rules': rules} if rules else {}),
     )
