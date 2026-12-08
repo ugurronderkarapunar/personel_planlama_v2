@@ -6,6 +6,7 @@ from datetime import date
 from typing import Optional
 
 from .holidays_tr import HolidayCalendar
+from .settings import DEFAULT_RULES, Rules
 
 
 @dataclass(frozen=True)
@@ -66,3 +67,4 @@ class Context:
     assignments: list = field(default_factory=list)
     ship_machines: dict = field(default_factory=dict)  # ship_id -> {machine_type_id}
     history: dict = field(default_factory=dict)        # person_id -> {ship_id}
+    rules: Rules = DEFAULT_RULES                       # ayarlanabilir kurallar
