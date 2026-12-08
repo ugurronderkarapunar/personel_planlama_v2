@@ -9,12 +9,12 @@ from datetime import date, timedelta
 from typing import Optional
 
 from .constants import (
-    DAY_BAYRAM, MAX_WEEKLY_SHIFTS, MONTHLY_NORMAL_CAPACITY, ROLE_CAPTAIN,
-    ROLE_ENGINEER, ROLE_OILER, SHIFT_HOURS, STATUS_FIXED, STATUS_YARD_DAY, WEEKDAYS,
+    DAY_BAYRAM, ROLE_CAPTAIN, ROLE_ENGINEER, ROLE_OILER, STATUS_FIXED, STATUS_YARD_DAY, WEEKDAYS,
 )
 from .hours import month_summary
 from .models import Context, Person, Ship
 from .schedule import is_on_leave, month_bounds, week_bounds, weekly_shift_count, worked_dates
+from .settings import DEFAULT_RULES
 
 
 @dataclass(frozen=True)
@@ -128,19 +128,19 @@ def rule_no_veto(p: Person, ship: Ship, ctx: Context) -> Optional[Reason]:
     return None
 
 
-def rule_weekly_limit(worked: set, d: date) -> Optional[Reason]:
-    if weekly_shift_count(worked, d) >= MAX_WEEKLY_SHIFTS:
-        return Reason("HAFTALIK_LIMIT", f"Bu hafta {MAX_WEEKLY_SHIFTS} vardiyaya ulaştı")
+def rule_weekly_limit(worked: set, d: date, limit: int = DEFAULT_RULES.max_weekly_shifts) -> Optional[Reason]:
+    if weekly_shift_count(worked, d) >= limit:
+        return Reason("HAFTALIK_LIMIT", f"Bu hafta {limit} vardiyaya ulaştı")
     return None
 
 
 def rule_monthly_capacity(p: Person, d: date, ctx: Context) -> Optional[Reason]:
     """Bayram günü saatleri kapasiteye sayılmaz; arefe günü çalışma 6 saat normaldir."""
-    added = 0 if ctx.calendar.day_type(d) == DAY_BAYRAM else SHIFT_HOURS
+    added = 0 if ctx.calendar.day_type(d) == DAY_BAYRAM else ctx.rules.shift_hours
     summary = month_summary(p, d.year, d.month, ctx)
-    if summary["normal_hours"] + added > MONTHLY_NORMAL_CAPACITY:
+    if summary["normal_hours"] + added > ctx.rules.monthly_capacity:
         return Reason("AYLIK_KAPASITE",
-                      f"Aylık {MONTHLY_NORMAL_CAPACITY} saat kapasitesi aşılır "
+                      f"Aylık {ctx.rules.monthly_capacity} saat kapasitesi aşılır "
                       f"(şu an {summary['normal_hours']} saat)")
     return None
 
@@ -169,7 +169,7 @@ def evaluate(p: Person, ship: Ship, d: date, ctx: Context) -> Evaluation:
         rule_not_exit_day(worked, d),
         rule_experience(p, ship, ctx),
         rule_no_veto(p, ship, ctx),
-        rule_weekly_limit(worked, d),
+        rule_weekly_limit(worked, d, ctx.rules.max_weekly_shifts),
         rule_monthly_capacity(p, d, ctx),
     ]
     ev.reasons = [c for c in checks if c]
