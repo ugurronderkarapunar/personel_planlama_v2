@@ -1,10 +1,12 @@
 """Veritabanı satırlarını core/ modellerine çevirir ve Context kurar."""
 from __future__ import annotations
 
+import json
 from datetime import date
 
 from core.holidays_tr import HolidayCalendar
 from core.models import Assignment, Context, Leave, Opinion, Person, Ship
+from core.settings import Rules, rules_from_dict
 
 
 def _d(v) -> date:
@@ -18,7 +20,26 @@ def to_person(r: dict) -> Person:
                   yard_ship_id=r.get("yard_ship_id"), active=r.get("active", True))
 
 
-def build_context(repo, calendar: HolidayCalendar) -> Context:
+def load_rules(repo) -> Rules:
+    """Kayıtlı ayarlar; tablo yoksa veya boşsa varsayılanlar."""
+    return rules_from_dict(repo.settings())
+
+
+def load_calendar(repo) -> HolidayCalendar:
+    """Önce veritabanındaki takvim; boşsa config/holidays.json dosyası."""
+    rows = repo.holidays()
+    if rows:
+        return HolidayCalendar.from_rows(rows)
+    return HolidayCalendar.from_file()
+
+
+def holidays_file_entries() -> list:
+    """config/holidays.json içindeki kayıtlar (veritabanına aktarmak için)."""
+    from core.holidays_tr import DEFAULT_PATH
+    return json.loads(DEFAULT_PATH.read_text(encoding="utf-8"))["holidays"]
+
+
+def build_context(repo, calendar: HolidayCalendar, rules: Rules | None = None) -> Context:
     ship_machines: dict = {}
     for r in repo.ship_machines():
         ship_machines.setdefault(r["ship_id"], set()).add(r["machine_type_id"])
@@ -38,4 +59,5 @@ def build_context(repo, calendar: HolidayCalendar) -> Context:
                      for r in repo.assignments()],
         ship_machines=ship_machines,
         history=history,
+        rules=rules or load_rules(repo),
     )
