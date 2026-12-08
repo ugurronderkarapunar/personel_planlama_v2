@@ -3,7 +3,9 @@ from datetime import date
 
 import streamlit as st
 
+from core.alerts import build_alerts
 from core.constants import ROLES
+from core.overview import day_overview
 from ui.common import day_badge, fmt_date, get_calendar, guarded, load_ctx, show_flash
 
 show_flash()
@@ -23,6 +25,18 @@ cols[0].metric("Gemi", len(ctx.ships))
 cols[1].metric("Personel", len(ctx.people))
 for col, role in zip(cols[2:], ROLES):
     col.metric(role, sum(1 for p in ctx.people.values() if p.role == role))
+
+ov = day_overview(today, ctx)
+if ov.total_missing:
+    st.error(f"Bugün {ov.total_missing} kişilik eksik var. Günlük durum veya Öneri sayfasına bakın.")
+
+alerts = build_alerts(ctx, today)
+if alerts:
+    st.subheader(f"Uyarılar ({len(alerts)})")
+    for a in alerts[:10]:
+        (st.error if a.level == "kritik" else st.warning)(f"**{a.name}**: {a.text}")
+    if len(alerts) > 10:
+        st.caption(f"... ve {len(alerts) - 10} uyarı daha (Saat hesabı sayfasında tamamı).")
 
 st.subheader("Bugünkü atamalar")
 todays = [a for a in ctx.assignments if a.work_date == today]
