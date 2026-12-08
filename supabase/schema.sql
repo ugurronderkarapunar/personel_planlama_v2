@@ -1,0 +1,96 @@
+-- Personel Planlama: Supabase (Postgres) şeması.
+-- Supabase panelinde SQL Editor'e yapıştırıp bir kez çalıştırın.
+
+create table if not exists machine_types (
+  id bigint generated always as identity primary key,
+  name text not null unique
+);
+
+create table if not exists ships (
+  id bigint generated always as identity primary key,
+  name text not null unique,
+  in_shipyard boolean not null default false,
+  decision_maker text check (decision_maker in ('Kaptan', 'Çarkçı'))
+);
+
+create table if not exists ship_machines (
+  ship_id bigint not null references ships(id) on delete cascade,
+  machine_type_id bigint not null references machine_types(id) on delete cascade,
+  primary key (ship_id, machine_type_id)
+);
+
+create table if not exists personnel (
+  id bigint generated always as identity primary key,
+  full_name text not null,
+  role text not null check (role in ('Yağcı', 'Çarkçı', 'Kaptan')),
+  status text not null check (status in ('Sabit', 'İzinci', 'Tersane 8-5', 'Tersane Nöbet')),
+  shift_days smallint[] not null default '{}',
+  weekly_off smallint check (weekly_off between 0 and 6),
+  ship_id bigint references ships(id) on delete set null,
+  yard_days smallint[] not null default '{}',
+  yard_ship_id bigint references ships(id) on delete set null,
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+-- Yağcının daha önce görev yaptığı gemiler (makine ilişkisi ship_machines üzerinden bulunur)
+create table if not exists personnel_history (
+  personnel_id bigint not null references personnel(id) on delete cascade,
+  ship_id bigint not null references ships(id) on delete cascade,
+  primary key (personnel_id, ship_id)
+);
+
+create table if not exists leaves (
+  id bigint generated always as identity primary key,
+  personnel_id bigint not null references personnel(id) on delete cascade,
+  leave_type text not null check (leave_type in ('Yıllık', 'Mazeret', 'Babalık', 'Ücretsiz', 'Rapor')),
+  start_date date not null,
+  end_date date not null,
+  return_date date not null,
+  day_count integer not null,
+  check (end_date >= start_date),
+  check (return_date > end_date)
+);
+
+create table if not exists opinions (
+  id bigint generated always as identity primary key,
+  evaluator_id bigint not null references personnel(id) on delete cascade,
+  oiler_id bigint not null references personnel(id) on delete cascade,
+  score smallint check (score between 1 and 5),
+  veto boolean not null default false,
+  reason text not null default '',
+  unique (evaluator_id, oiler_id),
+  check (score is not null or veto)
+);
+
+-- Öneriden seçilen vardiyalar. Vardiya çıkışı = work_date + 1 gün (uygulama tarafından türetilir).
+create table if not exists assignments (
+  id bigint generated always as identity primary key,
+  personnel_id bigint not null references personnel(id) on delete cascade,
+  ship_id bigint not null references ships(id) on delete cascade,
+  work_date date not null,
+  replaced_person_id bigint references personnel(id) on delete set null,
+  created_at timestamptz not null default now(),
+  unique (personnel_id, work_date)
+);
+
+create table if not exists error_logs (
+  id bigint generated always as identity primary key,
+  code text not null,
+  ref text,
+  message text,
+  detail text,
+  created_at timestamptz not null default now()
+);
+
+-- Güvenlik: RLS açık, politika yok. Yalnızca sunucu tarafındaki service_role anahtarı erişebilir.
+-- (service_role anahtarını yalnızca Streamlit secrets içinde tutun, asla GitHub'a koymayın.)
+alter table machine_types enable row level security;
+alter table ships enable row level security;
+alter table ship_machines enable row level security;
+alter table personnel enable row level security;
+alter table personnel_history enable row level security;
+alter table leaves enable row level security;
+alter table opinions enable row level security;
+alter table assignments enable row level security;
+alter table error_logs enable row level security;
