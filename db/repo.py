@@ -1,6 +1,13 @@
-"""Veri erişim katmanı (CRUD). Tüm Supabase çağrıları buradan geçer."""
+"""Veri erişim katmanı (CRUD). Tüm Supabase çağrıları buradan geçer.
+
+- Okumalar 30 sn bellekte tutulur (sayfalar hızlı açılır); her yazma önbelleği temizler.
+- Önemli değişiklikler audit_log tablosuna (Geçmiş sayfası) yazılır.
+- Yeni tablolar (settings, holidays, ...) yoksa uygulama varsayılanlarla çalışmaya devam eder.
+"""
 from __future__ import annotations
 
+import copy
+import time
 from datetime import date
 from functools import wraps
 
@@ -24,27 +31,62 @@ def _wrap(code: str):
     return deco
 
 
-class Repo:
-    def __init__(self, client):
-        self.c = client
+def _fd(d) -> str:
+    d = d if isinstance(d, date) else date.fromisoformat(str(d)[:10])
+    return d.strftime("%d.%m.%Y")
 
-    # ---- genel yardımcılar ----
+
+class Repo:
+    NEW_TABLES = ("settings", "holidays", "leave_balances", "audit_log")
+
+    def __init__(self, client, cache_ttl: float = 30.0):
+        self.c = client
+        self._ttl = cache_ttl
+        self._cache: dict = {}
+        self._missing: dict = {}
+
+    # ---------- genel yardımcılar ----------
+    def clear_cache(self) -> None:
+        self._cache.clear()
+        self._missing.clear()
+
     @_wrap("ERR-PLN-002")
     def _select(self, table, order=None, **eq):
+        key = (table, order, tuple(sorted(eq.items())))
+        hit = self._cache.get(key)
+        if hit and time.monotonic() - hit[0] < self._ttl:
+            return copy.deepcopy(hit[1])
         q = self.c.table(table).select("*")
         for k, v in eq.items():
             q = q.eq(k, v)
         if order:
             q = q.order(order)
-        return q.execute().data or []
+        rows = q.execute().data or []
+        self._cache[key] = (time.monotonic(), rows)
+        return copy.deepcopy(rows)
+
+    def _try_select(self, table, order=None):
+        """Tablo henüz oluşturulmadıysa boş liste döndürür (60 sn tekrar denemez)."""
+        until = self._missing.get(table)
+        if until and time.monotonic() < until:
+            return []
+        try:
+            return self._select(table, order=order)
+        except AppError:
+            self._missing[table] = time.monotonic() + 60
+            return []
 
     @_wrap("ERR-PLN-003")
     def _insert(self, table, row):
-        return self.c.table(table).insert(row).execute().data[0]
+        out = self.c.table(table).insert(row).execute().data[0]
+        self._cache.clear()
+        return out
 
     @_wrap("ERR-PLN-003")
     def _update(self, table, id_, row):
-        return self.c.table(table).update(row).eq("id", id_).execute().data
+        out = self.c.table(table).update(row).eq("id", id_).execute().data
+        self._cache.clear()
+        return out
 
     @_wrap("ERR-PLN-003")
     def _delete(self, table, **eq):
@@ -52,31 +94,71 @@ class Repo:
         for k, v in eq.items():
             q = q.eq(k, v)
         q.execute()
+        self._cache.clear()
 
-    # ---- makine tipleri ----
+    @_wrap("ERR-PLN-003")
+    def _upsert(self, table, row, on_conflict):
+        self.c.table(table).upsert(row, on_conflict=on_conflict).execute()
+        self._cache.clear()
+
+    def table_exists(self, name: str) -> bool:
+        try:
+            self.c.table(name).select("*").limit(1).execute()
+            return True
+        except Exception:  # noqa: BLE001
+            return False
+
+    # ---------- değişiklik geçmişi ----------
+    def audit(self, action: str, summary: str) -> None:
+        """En iyi çaba: geçmiş yazılamazsa asıl işlem etkilenmez."""
+        try:
+            self.c.table("audit_log").insert({"action": action, "summary": summary[:500]}).execute()
+        except Exception:  # noqa: BLE001
+            pass
+
+    @_wrap("ERR-PLN-002")
+    def audit_log(self, limit: int = 300):
+        return self.c.table("audit_log").select("*").order("id", desc=True).limit(limit).execute().data or []
+
+    def _pname(self, id_) -> str:
+        return next((r["full_name"] for r in self._select("personnel") if r["id"] == id_), f"#{id_}")
+
+    def _sname(self, id_) -> str:
+        return next((r["name"] for r in self._select("ships") if r["id"] == id_), f"#{id_}")
+
+    # ---------- makine tipleri ----------
     def machine_types(self):
         return self._select("machine_types", order="name")
 
     def add_machine_type(self, name):
-        return self._insert("machine_types", {"name": name.strip().upper()})
+        row = self._insert("machine_types", {"name": name.strip().upper()})
+        self.audit("Makine", f"Eklendi: {row['name']}")
+        return row
 
     def delete_machine_type(self, id_):
+        name = next((r["name"] for r in self.machine_types() if r["id"] == id_), f"#{id_}")
         self._delete("machine_types", id=id_)
+        self.audit("Makine", f"Silindi: {name}")
 
-    # ---- gemiler ----
+    # ---------- gemiler ----------
     def ships(self):
         return self._select("ships", order="name")
 
     def add_ship(self, name, in_shipyard, decision_maker):
-        return self._insert("ships", {"name": name.strip().upper(), "in_shipyard": in_shipyard,
-                                      "decision_maker": decision_maker})
+        row = self._insert("ships", {"name": name.strip().upper(), "in_shipyard": in_shipyard,
+                                     "decision_maker": decision_maker})
+        self.audit("Gemi", f"Eklendi: {row['name']}")
+        return row
 
     def update_ship(self, id_, name, in_shipyard, decision_maker):
         self._update("ships", id_, {"name": name.strip().upper(), "in_shipyard": in_shipyard,
                                     "decision_maker": decision_maker})
+        self.audit("Gemi", f"Güncellendi: {name.strip().upper()}")
 
     def delete_ship(self, id_):
+        name = self._sname(id_)
         self._delete("ships", id=id_)
+        self.audit("Gemi", f"Silindi: {name}")
 
     def ship_machines(self):
         return self._select("ship_machines")
@@ -85,8 +167,9 @@ class Repo:
         self._delete("ship_machines", ship_id=ship_id)
         for m in machine_ids:
             self._insert("ship_machines", {"ship_id": ship_id, "machine_type_id": m})
+        self.audit("Gemi", f"Makine eşleştirmesi güncellendi: {self._sname(ship_id)}")
 
-    # ---- personel ----
+    # ---------- personel ----------
     def personnel(self):
         return self._select("personnel", order="full_name")
 
@@ -102,53 +185,115 @@ class Repo:
         if data["role"] == ROLE_OILER:
             for s in history_ship_ids:
                 self._insert("personnel_history", {"personnel_id": pid, "ship_id": s})
+        self.audit("Personel", f"{'Eklendi' if id_ is None else 'Güncellendi'}: {data['full_name']} "
+                               f"({data['role']}, {data['status']})")
         return pid
 
     def delete_person(self, id_):
+        name = self._pname(id_)
         self._delete("personnel", id=id_)
+        self.audit("Personel", f"Silindi: {name}")
 
     def history(self):
         return self._select("personnel_history")
 
-    # ---- izinler ----
+    # ---------- izinler ----------
     def leaves(self):
         return self._select("leaves", order="start_date")
 
     def add_leave(self, person_id, leave_type, start: date, end: date, return_date: date):
-        return self._insert("leaves", {
+        row = self._insert("leaves", {
             "personnel_id": person_id, "leave_type": leave_type, "start_date": start.isoformat(),
             "end_date": end.isoformat(), "return_date": return_date.isoformat(),
             "day_count": leave_day_count(start, end)})
+        self.audit("İzin", f"Eklendi: {self._pname(person_id)}, {leave_type}, "
+                           f"{_fd(start)} - {_fd(end)} ({row['day_count']} gün)")
+        return row
 
     def delete_leave(self, id_):
+        row = next((r for r in self.leaves() if r["id"] == id_), None)
         self._delete("leaves", id=id_)
+        if row:
+            self.audit("İzin", f"Silindi: {self._pname(row['personnel_id'])}, "
+                               f"{_fd(row['start_date'])} - {_fd(row['end_date'])}")
 
-    # ---- görüşler ----
+    # ---------- görüşler ----------
     def opinions(self):
         return self._select("opinions")
 
-    @_wrap("ERR-PLN-003")
     def save_opinion(self, evaluator_id, oiler_id, score, veto, reason):
         row = {"evaluator_id": evaluator_id, "oiler_id": oiler_id, "score": score,
                "veto": veto, "reason": reason.strip()}
-        self.c.table("opinions").upsert(row, on_conflict="evaluator_id,oiler_id").execute()
+        self._upsert("opinions", row, "evaluator_id,oiler_id")
+        self.audit("Görüş", f"{self._pname(evaluator_id)} → {self._pname(oiler_id)}: "
+                            f"puan {score if score is not None else '-'}{', VETO' if veto else ''}")
 
     def delete_opinion(self, id_):
+        row = next((r for r in self.opinions() if r["id"] == id_), None)
         self._delete("opinions", id=id_)
+        if row:
+            self.audit("Görüş", f"Silindi: {self._pname(row['evaluator_id'])} → {self._pname(row['oiler_id'])}")
 
-    # ---- atamalar ----
+    # ---------- atamalar ----------
     def assignments(self):
         return self._select("assignments", order="work_date")
 
     def add_assignment(self, person_id, ship_id, work_date: date, replaced_person_id=None):
-        return self._insert("assignments", {
+        row = self._insert("assignments", {
             "personnel_id": person_id, "ship_id": ship_id, "work_date": work_date.isoformat(),
             "replaced_person_id": replaced_person_id})
+        extra = f" (yerine: {self._pname(replaced_person_id)})" if replaced_person_id else ""
+        self.audit("Atama", f"{self._pname(person_id)} → {self._sname(ship_id)}, {_fd(work_date)}{extra}")
+        return row
 
     def delete_assignment(self, id_):
+        row = next((r for r in self.assignments() if r["id"] == id_), None)
         self._delete("assignments", id=id_)
+        if row:
+            self.audit("Atama geri alındı", f"{self._pname(row['personnel_id'])} → "
+                                            f"{self._sname(row['ship_id'])}, {_fd(row['work_date'])}")
 
-    # ---- hata logları ve yedek ----
+    # ---------- ayarlar ----------
+    def settings(self) -> dict:
+        return {r["key"]: r["value"] for r in self._try_select("settings")}
+
+    def save_settings(self, data: dict, changed_note: str = ""):
+        for k, v in data.items():
+            self._upsert("settings", {"key": k, "value": str(v)}, "key")
+        self.audit("Ayar", "Kural ayarları kaydedildi" + (f": {changed_note}" if changed_note else ""))
+
+    # ---------- bayram takvimi ----------
+    def holidays(self):
+        return self._try_select("holidays", order="holiday_date")
+
+    def save_holiday(self, d: date, kind: str, name: str):
+        self._upsert("holidays", {"holiday_date": d.isoformat(), "type": kind, "name": name.strip()},
+                     "holiday_date")
+        self.audit("Takvim", f"{_fd(d)}: {kind} {name.strip()}".strip())
+
+    def delete_holiday(self, id_):
+        row = next((r for r in self.holidays() if r["id"] == id_), None)
+        self._delete("holidays", id=id_)
+        if row:
+            self.audit("Takvim", f"Silindi: {_fd(row['holiday_date'])} {row['type']}")
+
+    def import_holidays(self, entries: list) -> int:
+        for e in entries:
+            self._upsert("holidays", {"holiday_date": e["date"], "type": e["type"],
+                                      "name": e.get("name", "")}, "holiday_date")
+        self.audit("Takvim", f"{len(entries)} kayıt dosyadan içe aktarıldı")
+        return len(entries)
+
+    # ---------- izin hakkı (bakiye) ----------
+    def balances(self):
+        return self._try_select("leave_balances")
+
+    def save_balance(self, person_id: int, year: int, entitlement: int):
+        self._upsert("leave_balances", {"personnel_id": person_id, "year": year,
+                                        "entitlement": entitlement}, "personnel_id,year")
+        self.audit("İzin hakkı", f"{self._pname(person_id)}: {year} yılı {entitlement} gün")
+
+    # ---------- hata logları ve yedek ----------
     def log_error(self, entry: dict):
         self.c.table("error_logs").insert({
             "code": entry["code"], "ref": entry["ref"], "message": entry["message"],
@@ -160,7 +305,12 @@ class Repo:
 
     TABLES = ("machine_types", "ships", "ship_machines", "personnel", "personnel_history",
               "leaves", "opinions", "assignments")
+    OPTIONAL_TABLES = ("settings", "holidays", "leave_balances", "audit_log")
 
     @_wrap("ERR-PLN-011")
     def export_all(self) -> dict:
-        return {t: self._select(t) for t in self.TABLES}
+        self.clear_cache()
+        data = {t: self._select(t) for t in self.TABLES}
+        for t in self.OPTIONAL_TABLES:
+            data[t] = self._try_select(t)
+        return data
