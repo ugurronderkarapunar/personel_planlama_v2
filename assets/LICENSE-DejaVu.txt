@@ -1,0 +1,3 @@
+DejaVu Fonts: Bitstream Vera / DejaVu lisansı altında serbestçe dağıtılabilir.
+https://dejavu-fonts.github.io/License.html
+PDF raporlarında Türkçe karakterlerin (İ, ı, ş, ğ, ç, ö, ü) doğru çıkması için kullanılır.
