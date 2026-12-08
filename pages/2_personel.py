@@ -7,6 +7,7 @@ from core.constants import (ROLE_OILER, ROLES, STATUS_FIXED, STATUS_RELIEF, STAT
 from core.errors import ValidationError
 from core.validators import validate_name, validate_shift_days, validate_weekly_off, validate_yard_days
 from ui.common import fetch, flash, get_repo, guarded, show_flash, weekday_label
+from ui.render import records
 
 repo = get_repo()
 show_flash()
@@ -126,6 +127,6 @@ if people:
             "Vardiya / tersane günleri": ", ".join(WEEKDAYS[i] for i in (sd or list(p.get("yard_days") or []))) or "—",
             "Haftalık izin": WEEKDAYS[off] if off is not None else "—",
             "Hafta izinli": ", ".join(rest) or "—", "Aktif": "Evet" if p["active"] else "Hayır"})
-    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+    records(rows, "Ad soyad", key="pers")
 else:
     st.info("Henüz personel yok.")
