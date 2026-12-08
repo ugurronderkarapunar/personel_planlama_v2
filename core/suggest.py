@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Optional
 
-from .constants import STATUS_RELIEF, SUGGESTION_LIMIT
+from .constants import STATUS_RELIEF
 from .models import Context
 from .rules import Evaluation, evaluate, relation_strength, ship_evaluators
 
@@ -54,7 +54,8 @@ def sort_key(c: Candidate):
     return (c.score is None, -(c.score or 0), not c.is_relief, -c.relation, c.name)
 
 
-def suggest(ship_id: int, d: date, ctx: Context, exclude_ids=(), limit: int = SUGGESTION_LIMIT) -> SuggestionResult:
+def suggest(ship_id: int, d: date, ctx: Context, exclude_ids=(), limit: Optional[int] = None) -> SuggestionResult:
+    limit = limit or ctx.rules.suggestion_limit
     ship = ctx.ships[ship_id]
     candidates, rejected = [], []
     for p in ctx.people.values():
