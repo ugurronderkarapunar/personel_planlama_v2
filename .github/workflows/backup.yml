@@ -1,0 +1,30 @@
+# Haftalık otomatik yedek: tüm tabloları JSON olarak GitHub'a "artifact" yükler (90 gün saklanır).
+# GÜVENLİK: Yedekte personel verisi vardır. Bu iş yalnızca ÖZEL (private) depoda çalışır.
+# Gerekli GitHub secret'ları: SUPABASE_URL, SUPABASE_KEY
+name: Haftalık yedek
+
+on:
+  schedule:
+    - cron: "23 3 * * 0"   # her pazar 03:23 UTC
+  workflow_dispatch:
+
+jobs:
+  backup:
+    if: ${{ github.event.repository.private == true }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "supabase>=2.4"
+      - name: Yedek al
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: python scripts/backup.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: personel-planlama-yedek
+          path: backups/*.json
+          retention-days: 90
