@@ -7,6 +7,8 @@ from core.constants import (ROLE_OILER, ROLES, STATUS_FIXED, STATUS_RELIEF, STAT
 from core.errors import ValidationError
 from core.validators import validate_name, validate_shift_days, validate_weekly_off, validate_yard_days
 from ui.common import fetch, flash, get_repo, guarded, show_flash, weekday_label
+from core.importer import parse_rows
+from services.imports import read_xlsx, template_xlsx
 from ui.render import records
 
 repo = get_repo()
@@ -110,8 +112,9 @@ if sel:
     confirm = c2.checkbox("Silmeyi onaylıyorum", key=k + "conf")
     if c2.button("Personeli sil", disabled=not confirm, use_container_width=True):
         with guarded():
-            repo.delete_person(sel)
-            flash("Personel silindi.")
+            soft = repo.delete_person(sel)
+            flash("Personel silindi. Sayfanın altındaki \"Silinenler\" bölümünden geri getirebilirsiniz." if soft
+                  else "Personel kalıcı olarak silindi (geri getirme için supabase/migration_v3.sql çalıştırılmalı).")
             st.rerun()
 
 # ---------------- Liste ----------------
@@ -130,3 +133,44 @@ if people:
     records(rows, "Ad soyad", key="pers")
 else:
     st.info("Henüz personel yok.")
+
+
+# ---------------- Excel'den toplu yükleme ----------------
+st.divider()
+with st.expander("Excel'den toplu personel yükle"):
+    st.caption("Şablonu indirip doldurun, sonra yükleyin. Hatalı satırlar satır numarasıyla gösterilir; "
+               "yalnızca geçerli satırlar kaydedilir, zaten kayıtlı isimler atlanır.")
+    st.download_button("Şablonu indir (Excel)", template_xlsx(), file_name="personel_sablonu.xlsx",
+                       mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    up = st.file_uploader("Doldurulmuş Excel dosyası (.xlsx)", type=["xlsx"], key="imp_file")
+    if up is not None:
+        with guarded():
+            res = parse_rows(read_xlsx(up.getvalue()), {s_["name"]: s_["id"] for s_ in ships},
+                             [p_["full_name"] for p_ in people])
+            st.write(f"**{len(res.valid)}** geçerli, **{len(res.skipped)}** atlanacak, **{len(res.errors)}** hatalı satır.")
+            for row_no, msg in res.errors:
+                st.error(f"Satır {row_no}: {msg}")
+            for row_no, msg in res.skipped:
+                st.caption(f"Satır {row_no}: {msg}")
+            if res.valid:
+                records([{"Satır": i.row_no, "Ad soyad": i.data["full_name"], "Rol": i.data["role"],
+                          "Durum": i.data["status"]} for i in res.valid], "Ad soyad", key="imp_prev")
+                if st.button(f"{len(res.valid)} kişiyi içe aktar", type="primary"):
+                    for item in res.valid:
+                        repo.save_person(item.data, item.history_ship_ids)
+                    flash(f"{len(res.valid)} personel eklendi.")
+                    st.rerun()
+
+# ---------------- Silinenler ----------------
+with st.expander("Silinenler (geri getir)"):
+    deleted = fetch(repo.deleted_personnel)
+    if not deleted:
+        st.caption("Silinmiş personel yok.")
+    else:
+        rid = st.selectbox("Geri getirilecek kişi", [d_["id"] for d_ in deleted],
+                           format_func=lambda i: next(f'{d_["full_name"]} ({d_["role"]})' for d_ in deleted if d_["id"] == i))
+        if st.button("Geri getir", type="primary"):
+            with guarded():
+                repo.restore_person(rid)
+                flash("Personel geri getirildi; izin, atama ve görüş kayıtları korunmuştu.")
+                st.rerun()
