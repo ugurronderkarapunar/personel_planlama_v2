@@ -4,7 +4,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from .constants import STATUS_FIXED, STATUS_YARD_DAY, STATUS_YARD_WATCH
+from typing import Optional
+
+from .constants import ROLE_OILER, STATUS_FIXED, STATUS_YARD_DAY, STATUS_YARD_WATCH
 from .models import Context, Person, Ship
 from .schedule import fixed_shift_dates, is_on_leave, worked_dates
 
@@ -15,7 +17,9 @@ class ShipDay:
     working: list = field(default_factory=list)   # [(Person, "Sabit" | "Nöbet")]
     absent: list = field(default_factory=list)    # bugün vardiyası olup izinde olanlar
     assigned: list = field(default_factory=list)  # öneriyle atananlar
-    missing: int = 0                              # yerine kimse atanmamış eksik sayısı
+    missing: int = 0                              # eksik kişi sayısı
+    required: Optional[int] = None                # geminin gerektirdiği yağcı sayısı (tanımlıysa)
+    oilers_present: int = 0                       # bugün gemide çalışan yağcı sayısı
 
 
 @dataclass
@@ -57,7 +61,14 @@ def day_overview(d: date, ctx: Context) -> DayOverview:
                 sd.working.append((p, "Nöbet"))
         sd.assigned = [ctx.people[a.person_id] for a in ctx.assignments
                        if a.ship_id == ship.id and a.work_date == d and a.person_id in ctx.people]
-        sd.missing = max(0, len(sd.absent) - len(sd.assigned))
+        sd.oilers_present = (sum(1 for p, _ in sd.working if p.role == ROLE_OILER)
+                             + sum(1 for p in sd.assigned if p.role == ROLE_OILER))
+        if ship.required_oilers:
+            # Gemi için "en az N yağcı" tanımlıysa eksik, gereken ile mevcut yağcı farkıdır
+            sd.required = ship.required_oilers
+            sd.missing = max(0, ship.required_oilers - sd.oilers_present)
+        else:
+            sd.missing = max(0, len(sd.absent) - len(sd.assigned))
         ships.append(sd)
 
     exits = []
