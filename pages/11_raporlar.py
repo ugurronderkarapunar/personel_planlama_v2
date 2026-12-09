@@ -3,8 +3,10 @@ from datetime import date
 
 import streamlit as st
 
-from core.reporting import hours_table, schedule_matrix
-from services.exports import hours_pdf, hours_xlsx, schedule_pdf, schedule_xlsx
+from core.reporting import hours_table, overtime_table, schedule_matrix
+from services.exports import (hours_pdf, hours_xlsx, overtime_pdf, overtime_xlsx, schedule_pdf,
+                              schedule_xlsx)
+from ui.render import records
 from ui.common import guarded, load_ctx, show_flash
 
 show_flash()
@@ -29,10 +31,17 @@ KINDS = {
     "saat_pdf": ("Aylık saat (PDF)", "pdf", "application/pdf"),
     "plan_xlsx": ("Vardiya çizelgesi (Excel)", "xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
     "plan_pdf": ("Vardiya çizelgesi (PDF)", "pdf", "application/pdf"),
+    "mesai_xlsx": ("Fazla mesai / puantaj (Excel)", "xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+    "mesai_pdf": ("Fazla mesai / puantaj (PDF)", "pdf", "application/pdf"),
 }
 
 
 def build(kind: str) -> bytes:
+    if kind.startswith("mesai"):
+        rows, details = overtime_table(ctx, year, month)
+        if kind.endswith("xlsx"):
+            return overtime_xlsx(rows, details, year, month, ctx.rules.monthly_capacity)
+        return overtime_pdf(rows, year, month, ctx.rules.monthly_capacity)
     if kind.startswith("saat"):
         rows = hours_table(ctx, year, month)
         fn = hours_xlsx if kind.endswith("xlsx") else hours_pdf
@@ -40,6 +49,15 @@ def build(kind: str) -> bytes:
     matrix = schedule_matrix(ctx, year, month)
     return (schedule_xlsx if kind.endswith("xlsx") else schedule_pdf)(matrix, year, month)
 
+
+with st.expander("Fazla mesai önizleme"):
+    ot_rows, _ = overtime_table(ctx, year, month)
+    shown = [r for r in ot_rows if r["Fazla mesai toplamı"] > 0]
+    if shown:
+        st.caption(f"Fazla mesai = {ctx.rules.monthly_capacity} saati aşan normal saat + bayram/arefe saatleri.")
+        records(shown, "Personel", key="ot")
+    else:
+        st.caption("Bu ay fazla mesai yok.")
 
 st.caption("Önce raporu hazırlayın, ardından indirme düğmesi çıkar. Aylık saat raporunda 72 saat aşımı ve "
            "yaklaşanlar renkli işaretlenir.")
