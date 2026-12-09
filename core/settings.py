@@ -17,6 +17,8 @@ class Rules:
     suggestion_limit: int = 4       # öneri sayfasında en fazla aday
     warn_hours: int = 60            # aylık saat uyarı eşiği
     annual_leave_default: int = 14  # yeni personel için varsayılan yıllık izin hakkı (gün)
+    fair_distribution: int = 0      # 1 = adaylar bu ayki saati az olana göre sıralanır
+    fair_min_score: int = 3         # adil dağılımda bu puanın altındakiler sona atılır
 
 
 DEFAULT_RULES = Rules()
@@ -32,6 +34,10 @@ RULE_META = {
     "suggestion_limit": ("Öneri sayısı (en fazla aday)", 1, 10, ""),
     "warn_hours": ("Aylık uyarı eşiği (saat)", 1, 400, "Bu saate ulaşan izinci uyarı listesine girer"),
     "annual_leave_default": ("Varsayılan yıllık izin hakkı (gün)", 0, 60, "İzin bakiyesi sayfasında başlangıç değeri"),
+    "fair_distribution": ("Adil dağılım: bu ay saati az olanı öne çıkar", 0, 1,
+                          "Açıksa adaylar bu ayki normal saate göre, az olan önce sıralanır"),
+    "fair_min_score": ("Adil dağılımda en düşük puan", 1, 5,
+                       "Bu puanın altındaki adaylar listenin sonuna atılır; puansızlar etkilenmez"),
 }
 
 
