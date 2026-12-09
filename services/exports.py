@@ -4,7 +4,7 @@ from __future__ import annotations
 import io
 from pathlib import Path
 
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
@@ -113,14 +113,15 @@ def _build_pdf(story, title: str) -> bytes:
     return buf.getvalue()
 
 
-def hours_pdf(rows: list, year: int, month: int, capacity: int) -> bytes:
+def hours_pdf(rows: list, year: int, month: int, capacity: int, title: str = "Aylık saat hesabı",
+              note: str = "") -> bytes:
     from reportlab.lib import colors
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.platypus import Paragraph, Spacer, Table, TableStyle
     font, bold = _pdf_fonts()
-    title = _title("Aylık saat hesabı", year, month)
+    title = _title(title, year, month)
     story = [Paragraph(title, ParagraphStyle("t", fontName=bold, fontSize=14, leading=18)),
-             Paragraph(f"Normal kapasite {capacity} saat. Bayram/arefe saatleri kapasiteye sayılmaz.",
+             Paragraph(note or f"Normal kapasite {capacity} saat. Bayram/arefe saatleri kapasiteye sayılmaz.",
                        ParagraphStyle("s", fontName=font, fontSize=8, leading=11)), Spacer(1, 8)]
     headers = list(rows[0].keys()) if rows else ["Personel"]
     data = [headers] + [[str(r[h]) for h in headers] for r in rows]
@@ -163,3 +164,32 @@ def schedule_pdf(matrix: dict, year: int, month: int) -> bytes:
     story = [Paragraph(title, ParagraphStyle("t", fontName=bold, fontSize=14, leading=18)), Spacer(1, 6), t,
              Spacer(1, 8), Paragraph("Gösterge: " + legend, ParagraphStyle("l", fontName=font, fontSize=7, leading=10))]
     return _build_pdf(story, title)
+
+
+def overtime_xlsx(rows: list, details: list, year: int, month: int, capacity: int) -> bytes:
+    """Özet sayfası + bayram/arefe günlük dökümü (puantaj için)."""
+    data = hours_xlsx(rows, year, month, capacity)
+    wb = load_workbook(io.BytesIO(data))
+    ws = wb.active
+    ws.title = "Fazla mesai özeti"
+    ws["A1"] = _title("Fazla mesai raporu", year, month)
+    ws["A2"] = (f"Fazla mesai = {capacity} saati aşan normal saat + bayram/arefe saatleri.")
+    d = wb.create_sheet("Bayram-arefe dökümü")
+    heads = ["Personel", "Tarih", "Gün tipi", "Durum", "Saat"]
+    for c, h in enumerate(heads, 1):
+        cell = d.cell(row=1, column=c, value=h)
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor="14607A")
+    for r in details:
+        d.append([r[h] for h in heads])
+    for col, w in zip("ABCDE", (26, 12, 22, 16, 8)):
+        d.column_dimensions[col].width = w
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def overtime_pdf(rows: list, year: int, month: int, capacity: int) -> bytes:
+    pdf_rows = [{k: v for k, v in r.items()} for r in rows]
+    return hours_pdf(pdf_rows, year, month, capacity, title="Fazla mesai raporu",
+                     note=f"Fazla mesai = {capacity} saati aşan normal saat + bayram/arefe saatleri.")
