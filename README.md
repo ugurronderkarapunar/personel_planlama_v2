@@ -1,3 +1,4 @@
+[README.md](https://github.com/user-attachments/files/36108625/README.md)
 # Personel Planlama
 
 Gemi personeli için vardiya önerisi ve saat hesabı uygulaması. Streamlit (arayüz) + Supabase (veri).
@@ -18,6 +19,16 @@ Telefon ve bilgisayarda tarayıcıdan açılır. Tek kullanıcılıdır, uygulam
 - **Excel / PDF:** aylık saat tablosu ve vardiya çizelgesi indirme (Türkçe karakter destekli).
 - **Geçmiş:** kim kimi ne zaman atadı, hangi kayıt değişti.
 - **Ayarlar:** kural sayıları (72 saat, haftalık 3 vardiya vb.), ekrandan bayram takvimi, sistem kontrolü ve yazma testi.
+- **Gemi başına gereken yağcı:** gemi kaydında "en az N yağcı" tanımlanırsa eksik, bu sayıya göre hesaplanır.
+- **İzin etki analizi:** izin girerken "bu izin A gemisinde 3 gün eksik yaratıyor, şu günler için aday yok" uyarısı.
+- **Adil dağılım:** isteğe bağlı; adaylar bu ayki normal saati AZ olandan çoğa sıralanır, her adayda "bu ay X saat" yazar.
+- **Vardiya takası:** iki atamayı kuralları denetleyerek değiştirir (aynı gün gemi, farklı gün kişi takası).
+- **Fazla mesai / puantaj:** kapasite üstü saat + bayram/arefe saatleri, kişi bazında ve günlük dökümle (Excel/PDF).
+- **Kişi sayfası:** bir kişinin aylık takvimi, saatleri, izin bakiyesi, görüşleri ve son atamaları tek ekranda.
+- **Toplu personel yükleme:** Excel şablonu, satır satır hata raporu, çift kaydı atlama.
+- **Silinenleri geri getirme:** silinen personel saklanır; izin, atama ve görüşleri korunur.
+- **Sapma raporu:** sistemin ilk önerisi ile sizin seçiminiz arasındaki fark, seçim nedenleri.
+- **Telegram günlük özeti, otomatik test, otomatik yedek, Supabase ping:** GitHub Actions ile.
 - **Tablo/Kart görünümü:** listelerde telefonda rahat okunan kart görünümü.
 - **Yedek ve hatalar:** JSON/CSV yedek indirme, hata kayıtları.
 
@@ -26,15 +37,18 @@ Telefon ve bilgisayarda tarayıcıdan açılır. Tek kullanıcılıdır, uygulam
 app.py                 giriş ve sayfa yönlendirme
 pages/                 her sayfa ayrı dosya
 core/                  saf iş kuralları (veritabanından bağımsız): rules, suggest, hours, schedule, validators, holidays_tr,
-                       errors, settings, overview, grid, alerts, multiday, leave_balance, reporting
+                       errors, settings, overview, grid, alerts, multiday, leave_balance, reporting,
+                       leave_impact, swap, digest, importer, deviation
 db/                    Supabase istemcisi ve CRUD (repo.py)
 services/              veri -> kural bağlamı, atama, Excel/PDF üretimi
 scripts/backup.py      tüm tabloları JSON olarak yedekler
-.github/workflows/     keepalive.yml (Supabase uyutma önleme), backup.yml (haftalık yedek)
+scripts/daily_report.py  günlük özeti Telegram'a gönderir
+.github/workflows/     tests.yml (otomatik test), keepalive.yml, backup.yml, daily_telegram.yml
 assets/fonts/          PDF için DejaVu yazı tipi (Türkçe karakterler)
 config/holidays.json   bayram ve arefe takvimi (her yıl güncelleyin)
 supabase/schema.sql    tüm tabloları oluşturur (yeni kurulum)
-supabase/migration_v2.sql  yalnızca sürüm 2 tabloları (v1'den güncelleyenler için)
+supabase/migration_v2.sql  sürüm 2 tabloları (v1'den güncelleyenler için)
+supabase/migration_v3.sql  sürüm 3 eki: gemi başına gereken yağcı, silinenleri geri getirme, sapma günlüğü
 tests/                 birim testleri
 logs/                  yerel hata logu (errors.log)
 ```
@@ -49,6 +63,9 @@ logs/                  yerel hata logu (errors.log)
 **Önceki sürümden güncelliyorsanız:** `schema.sql` zaten çalıştırıldıysa yalnızca `supabase/migration_v2.sql`
 dosyasını SQL Editor'de çalıştırın (settings, holidays, leave_balances, audit_log tabloları). Mevcut verilere dokunmaz.
 Çalıştırmadan da uygulama açılır (varsayılan kurallarla); yeni sayfalar tablo eksikliğini açıkça söyler.
+**Sürüm 3'e geçerken** ayrıca `supabase/migration_v3.sql` dosyasını çalıştırın (gemi başına gereken yağcı, silinen personeli
+geri getirme ve Sapma raporu için). Çalıştırmazsanız bu üç özellik devre dışı kalır, gerisi çalışır; silme işlemi eskisi gibi
+kalıcı olur ve arayüz bunu açıkça söyler.
 Kontrol için **Ayarlar > Sistem kontrolü** sayfasına bakın.
 
 > Tablolarda RLS açıktır ve politika yoktur; yalnızca service_role anahtarı erişebilir. Bu anahtarı GitHub'a koymayın.
@@ -88,6 +105,19 @@ GitHub reposunda **Settings > Secrets and variables > Actions** bölümüne `SUP
   Yedekte personel verisi olduğu için bu iş **yalnızca özel (private) depoda** çalışır; depo herkese açıksa atlanır.
   Elle çalıştırmak: Actions > Haftalık yedek > Run workflow. Yerelde: `python scripts/backup.py`.
 
+### Telegram günlük özeti
+1. Telegram'da **@BotFather**'a `/newbot` yazın, bot oluşturun ve verdiği **token**'ı alın.
+2. Oluşturduğunuz bota bir mesaj yazın (ör. "merhaba"). Tarayıcıda `https://api.telegram.org/bot<TOKEN>/getUpdates`
+   adresini açın; çıktıdaki `"chat":{"id": ...}` değeri **chat id**'nizdir (grup için eksi işaretli sayı).
+3. GitHub Secrets'a `TELEGRAM_BOT_TOKEN` ve `TELEGRAM_CHAT_ID` ekleyin (`SUPABASE_URL` ve `SUPABASE_KEY` zaten ekli olmalı).
+4. **Actions > Günlük Telegram özeti > Run workflow** ile deneyin. Sonra her sabah 07:30'da (İstanbul) kendiliğinden gelir.
+Mesaj personel adı içerir; yalnızca Telegram'a gider, Actions log'una yazılmaz. Botu kimlerin göreceğine dikkat edin.
+
+### Otomatik test (tests.yml)
+Her `git push` ve çekme isteğinde sözdizimi, 120+ birim testi ve sayfa duman testi çalışır. Actions sekmesinde yeşil ✓ veya
+kırmızı ✗ görürsünüz. Dikkat: Streamlit Cloud yine de yeni kodu yayınlar, test başarısızlığı yayını durdurmaz; durdurmak için
+GitHub'da *branch protection* kuralı gerekir. Kırmızı ✗ görürseniz Reboot etmeden önce Actions çıktısına bakın.
+
 ## Bilmeniz gerekenler
 - **Supabase duraklatma:** ücretsiz projeler bir süre (yaklaşık 1 hafta) kullanılmazsa duraklatılabilir. Supabase panelinden
   **Restore** ile geri açılır. Veri silinmez ama uygulama o sürede hata kodu verir (`ERR-PLN-001/002`).
@@ -117,3 +147,11 @@ Aşağıdakiler mantıksal varsayımlardır ve `core/` içindedir:
 - Günlük durumda "eksik", vardiya günü olup izinde olan Sabit personel sayısından yerine yapılan atamaların düşülmesiyle bulunur.
 - İzin bakiyesinde yalnızca "Yıllık" türü düşülür; yıl sınırını aşan izinler yıllara bölünür.
 - Geçmiş kaydı en iyi çabayla yazılır: yazılamazsa asıl işlem (atama vb.) yine de tamamlanır.
+- **Gereken yağcı sayısı** tanımlıysa "eksik" yalnızca yağcılar üzerinden hesaplanır (çarkçı/kaptan izni eksik saymaz).
+  Tanımlı değilse eski mantık: vardiya günü olup izinde olan Sabit personel sayısı eksi yapılan atamalar.
+- **Adil dağılım** için "az" ölçüsü, kişinin o ayki **normal saatidir** (bayram/arefe saatleri sayılmaz). Puanı alt sınırın altında
+  kalanlar listenin sonuna atılır, puansızlar etkilenmez. Veto ve diğer tüm kurallar aynen geçerlidir.
+- **Vardiya takası** yalnızca öneriden yapılmış atamalar içindir; Sabit kişilerin haftalık düzeni takas edilmez.
+- **İzin etki analizi** bir tahmindir: aynı adayı birden çok güne sırayla dağıtarak hesaplar, sonradan girilen izinleri bilemez.
+- **Silinenleri geri getirme** yalnızca personel içindir. Gemi, izin gibi diğer kayıtlar silinince kalıcı gider.
+- **Sapma raporu** yalnızca Öneri sayfasından yapılan seçimleri kaydeder.
