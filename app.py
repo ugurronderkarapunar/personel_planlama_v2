@@ -14,9 +14,11 @@ navigation = st.navigation({
         st.Page("pages/9_takvim.py", title="Takvim", icon=":material/calendar_month:"),
         st.Page("pages/5_oneri.py", title="Öneri", icon=":material/assignment_ind:"),
         st.Page("pages/10_cok_gunlu_plan.py", title="Çok günlü plan", icon=":material/date_range:"),
+        st.Page("pages/15_takas.py", title="Vardiya takası", icon=":material/swap_horiz:"),
     ],
     "Kayıtlar": [
         st.Page("pages/2_personel.py", title="Personel", icon=":material/groups:"),
+        st.Page("pages/14_kisi.py", title="Kişi", icon=":material/person:"),
         st.Page("pages/1_gemi_makine.py", title="Gemi ve makine", icon=":material/directions_boat:"),
         st.Page("pages/3_izinler.py", title="İzinler", icon=":material/event_busy:"),
         st.Page("pages/4_gorusler.py", title="Görüşler", icon=":material/rate_review:"),
@@ -25,6 +27,7 @@ navigation = st.navigation({
         st.Page("pages/6_saat_hesabi.py", title="Saat hesabı", icon=":material/schedule:"),
         st.Page("pages/11_raporlar.py", title="Excel / PDF", icon=":material/download:"),
         st.Page("pages/12_gecmis.py", title="Geçmiş", icon=":material/history:"),
+        st.Page("pages/16_sapma.py", title="Sapma raporu", icon=":material/compare_arrows:"),
     ],
     "Sistem": [
         st.Page("pages/13_ayarlar.py", title="Ayarlar", icon=":material/settings:"),
