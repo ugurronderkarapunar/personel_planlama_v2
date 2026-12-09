@@ -16,3 +16,13 @@ def assign_person(repo, calendar, person_id: int, ship_id: int, d: date, replace
         raise AppError("ERR-PLN-008", "; ".join(r.text for r in ev.reasons))
     repo.add_assignment(person_id, ship_id, d, replaced_person_id)
     return d + timedelta(days=1)
+
+
+def log_choice(repo, ship, d: date, candidates: list, chosen_index: int, reason: str = "") -> None:
+    """Sistemin ilk önerisi ile seçilen adayı kaydeder (Sapma raporu için). Hata vermez."""
+    top, chosen = candidates[0], candidates[chosen_index]
+    repo.log_suggestion({
+        "ship_name": ship.name, "work_date": d.isoformat(), "chosen_person": chosen.name,
+        "chosen_rank": chosen_index + 1, "top_person": top.name,
+        "chosen_score": chosen.score, "top_score": top.score,
+        "candidate_count": len(candidates), "reason": (reason or "").strip()[:300]})
