@@ -29,6 +29,8 @@ if not ctx.ships:
 for sd in ov.ships:
     with st.container(border=True):
         st.markdown(f"**{sd.ship.name}**" + (" (tersanede)" if sd.ship.in_shipyard else ""))
+        if sd.required:
+            st.caption(f"Yağcı: {sd.oilers_present} / {sd.required} gerekli")
         if sd.working:
             st.caption("Çalışanlar: " + ", ".join(f"{p.name} ({kind})" for p, kind in sd.working))
         if sd.absent:
