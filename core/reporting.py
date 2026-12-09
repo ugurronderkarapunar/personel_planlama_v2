@@ -61,3 +61,27 @@ def schedule_matrix(ctx: Context, year: int, month: int) -> dict:
         rows.append((p.name, cells))
     legend = {codes[s.id]: s.name for s in ctx.ships.values()}
     return {"days": days, "rows": rows, "legend": legend}
+
+
+def overtime_table(ctx: Context, year: int, month: int) -> tuple:
+    """Puantaj için fazla mesai: kapasite üstü normal saat + bayram/arefe saatleri.
+
+    Döner: (özet satırları, bayram/arefe günlük döküm satırları).
+    """
+    cap = ctx.rules.monthly_capacity
+    rows, details = [], []
+    for p in sorted((p for p in ctx.people.values() if p.active), key=lambda p: p.name):
+        s = month_summary(p, year, month, ctx)
+        over = max(0, s["normal_hours"] - cap)
+        total = over + s["holiday_hours"]
+        rows.append({"Personel": p.name, "Rol": p.role, "Normal saat": s["normal_hours"],
+                     "Kapasite": cap, "Kapasite üstü saat": over,
+                     "Bayram/arefe saati": s["holiday_hours"], "Fazla mesai toplamı": total})
+        for r in s["days"]:
+            if r["holiday"]:
+                kind = "Arefe" if r["day_type"] == "arefe" else "Bayram / resmi tatil"
+                what = "Vardiya çıkışı" if r["exit"] and not r["worked"] else "Çalıştı"
+                details.append({"Personel": p.name, "Tarih": f"{r['date']:%d.%m.%Y}", "Gün tipi": kind,
+                                "Durum": what, "Saat": r["holiday"]})
+    rows.sort(key=lambda r: (-r["Fazla mesai toplamı"], r["Personel"]))
+    return rows, details
