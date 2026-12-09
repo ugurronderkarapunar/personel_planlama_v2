@@ -23,12 +23,14 @@ with tab_ship:
         yard = st.checkbox("Tersanede")
         dm = st.selectbox("Görüşü öncelikli olan (karar verici)", DM_OPTIONS, format_func=DM_LABEL.get,
                           help="Bu geminin yağcı vetosunda kimin sözü geçerli olacak.")
+        req = st.number_input("Vardiya gününde gereken en az yağcı (0 = belirtilmedi)", min_value=0,
+                              max_value=10, value=0, help="Tanımlarsanız günlük durumda eksik, bu sayıya göre hesaplanır.")
         if st.form_submit_button("Gemiyi ekle", type="primary"):
             with guarded():
                 if not name.strip():
                     st.warning("Gemi adı boş olamaz.")
                 else:
-                    repo.add_ship(name, yard, dm)
+                    repo.add_ship(name, yard, dm, int(req) or None)
                     flash("Gemi eklendi.")
                     st.rerun()
 
@@ -41,10 +43,12 @@ with tab_ship:
         y2 = st.checkbox("Tersanede", value=cur["in_shipyard"], key=f"sy{sid}")
         d2 = st.selectbox("Karar verici", DM_OPTIONS, index=DM_OPTIONS.index(cur.get("decision_maker")),
                           format_func=DM_LABEL.get, key=f"sd{sid}")
+        r2 = st.number_input("Gereken en az yağcı (0 = belirtilmedi)", min_value=0, max_value=10,
+                             value=int(cur.get("required_oilers") or 0), key=f"sr{sid}")
         c1, c2 = st.columns(2)
         if c1.button("Değişiklikleri kaydet", key=f"ssave{sid}", type="primary"):
             with guarded():
-                repo.update_ship(sid, n2, y2, d2)
+                repo.update_ship(sid, n2, y2, d2, int(r2) or None)
                 flash("Gemi güncellendi.")
                 st.rerun()
         confirm = c2.checkbox("Silmeyi onaylıyorum", key=f"sconf{sid}")
@@ -56,7 +60,8 @@ with tab_ship:
 
         st.dataframe(pd.DataFrame([{
             "Gemi": s["name"], "Konum": "Tersanede" if s["in_shipyard"] else "Dışarıda",
-            "Karar verici": DM_LABEL[s.get("decision_maker")]} for s in ships]),
+            "Karar verici": DM_LABEL[s.get("decision_maker")],
+            "Gereken yağcı": s.get("required_oilers") or "—"} for s in ships]),
             use_container_width=True, hide_index=True)
     else:
         st.info("Henüz gemi yok. Yukarıdan ilk gemiyi ekleyin.")
