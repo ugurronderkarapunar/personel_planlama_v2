@@ -13,7 +13,7 @@ repo = get_repo()
 show_flash()
 st.title("Ayarlar")
 
-tab_rules, tab_cal, tab_sys = st.tabs(["Kurallar", "Bayram takvimi", "Sistem kontrolü"])
+tab_rules, tab_cal, tab_sys, tab_phone = st.tabs(["Kurallar", "Bayram takvimi", "Sistem kontrolü", "Telefona ekle"])
 
 # ---------------- Kurallar ----------------
 with tab_rules:
@@ -24,8 +24,12 @@ with tab_rules:
     st.caption("Değişiklikler öneri, saat hesabı ve uyarılara hemen yansır. Geçmiş atamalar silinmez.")
     values = {}
     for name, (label, lo, hi, hint) in RULE_META.items():
-        values[name] = st.number_input(label, min_value=lo, max_value=hi, step=1,
-                                       value=getattr(current, name), help=hint or None, key="rule_" + name)
+        if (lo, hi) == (0, 1):   # aç/kapa ayarı
+            values[name] = int(st.checkbox(label, value=bool(getattr(current, name)), help=hint or None,
+                                           key="rule_" + name))
+        else:
+            values[name] = st.number_input(label, min_value=lo, max_value=hi, step=1,
+                                           value=getattr(current, name), help=hint or None, key="rule_" + name)
     c1, c2 = st.columns(2)
     if c1.button("Kuralları kaydet", type="primary", use_container_width=True):
         with guarded():
@@ -121,3 +125,22 @@ with tab_sys:
         except Exception as exc:  # noqa: BLE001
             st.error("Yazma başarısız.")
             st.code(str(exc))
+
+# ---------------- Telefona ekle ----------------
+with tab_phone:
+    st.caption("Uygulamayı telefonun ana ekranına kısayol olarak ekleyebilirsiniz. Menü adları telefon ve tarayıcı "
+               "sürümüne göre biraz değişebilir.")
+    st.markdown("""
+**iPhone (Safari)**
+1. Uygulamanın adresini **Safari**'de açın (Chrome'da bu seçenek farklıdır).
+2. Alttaki **Paylaş** düğmesine (kare ve yukarı ok) dokunun.
+3. **Ana Ekrana Ekle** seçeneğini bulup **Ekle**'ye dokunun.
+
+**Android (Chrome)**
+1. Uygulamanın adresini **Chrome**'da açın.
+2. Sağ üstteki **⋮** menüsüne dokunun.
+3. **Ana ekrana ekle** (veya **Uygulamayı yükle**) seçeneğine, sonra **Ekle**'ye dokunun.
+""")
+    st.info("Bu bir kısayoldur; uygulama yine tarayıcı altyapısıyla açılır. Streamlit Cloud ücretsiz uygulamaları bir süre "
+            "kullanılmazsa uyutur: \"Bu uygulamayı yeniden başlat\" düğmesi çıkarsa dokunup bir dakika kadar bekleyin. "
+            "Uygulama özel (private) ise telefonda da giriş yapmanız istenir.")
