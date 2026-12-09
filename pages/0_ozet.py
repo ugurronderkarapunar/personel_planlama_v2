@@ -39,7 +39,7 @@ if alerts:
         st.caption(f"... ve {len(alerts) - 10} uyarı daha (Saat hesabı sayfasında tamamı).")
 
 st.subheader("Bugünkü atamalar")
-todays = [a for a in ctx.assignments if a.work_date == today]
+todays = [a for a in ctx.assignments if a.work_date == today and a.person_id in ctx.people]
 if not todays:
     st.caption("Bugün için öneriden yapılmış atama yok. Atama yapmak için Öneri sayfasını açın.")
 for a in todays:
