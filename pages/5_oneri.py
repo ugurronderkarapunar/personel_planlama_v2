@@ -7,7 +7,7 @@ from core.constants import SUGGESTION_LIMIT
 from core.errors import log_error
 from core.schedule import is_on_leave
 from core.suggest import suggest
-from services.assign import assign_person
+from services.assign import assign_person, log_choice
 from ui.common import (day_badge, fetch, flash, fmt_date, get_calendar, get_repo, guarded,
                        load_ctx, show_flash)
 
@@ -28,6 +28,9 @@ if not ctx.ships:
     st.stop()
 
 logged = st.session_state.setdefault("_logged_empty", set())
+fair = st.checkbox("Adil dağılım: bu ay saati az olanı öne çıkar", value=bool(ctx.rules.fair_distribution),
+                   help="Kapalıyken en yüksek puanlı önce gelir. Açıkken bu ayki normal saati az olan önce gelir "
+                        f"(puanı {ctx.rules.fair_min_score} altındakiler sona atılır). Varsayılanı Ayarlar'dan değişir.")
 
 for ship in sorted(ctx.ships.values(), key=lambda s: s.name):
     crew = [p for p in ctx.people.values() if p.ship_id == ship.id]
@@ -58,7 +61,7 @@ for ship in sorted(ctx.ships.values(), key=lambda s: s.name):
 
         for row in today_rows:
             c1, c2 = st.columns([4, 1])
-            who = ctx.people[row["personnel_id"]].name
+            who = ctx.people[row["personnel_id"]].name if row["personnel_id"] in ctx.people else "(silinmiş kişi)"
             c1.write(f"**{who}** bu gemiye eklendi. Vardiya çıkışı: {fmt_date(d + timedelta(days=1))}")
             if c2.button("Geri al", key=f"undo{row['id']}"):
                 with guarded():
@@ -79,7 +82,7 @@ for ship in sorted(ctx.ships.values(), key=lambda s: s.name):
                                     format_func=lambda i: "Belirtme" if i is None else name_of(i))
 
         with guarded():
-            result = suggest(ship.id, d, ctx, exclude_ids=out_ids)
+            result = suggest(ship.id, d, ctx, exclude_ids=out_ids, fair=fair)
             if result.empty:
                 st.warning("Bu gün için uygun aday yok.")
                 if key not in logged:
@@ -87,7 +90,11 @@ for ship in sorted(ctx.ships.values(), key=lambda s: s.name):
                     logged.add(key)
             else:
                 st.caption(f"En uygun {min(len(result.candidates), SUGGESTION_LIMIT)} aday")
-            for c in result.candidates:
+            pick_reason = ""
+            if len(result.candidates) > 1:
+                pick_reason = st.text_input("Seçim nedeni (isteğe bağlı; ilk öneriden farklı seçerseniz Sapma raporuna yazılır)",
+                                            key="rs" + key)
+            for idx, c in enumerate(result.candidates):
                 with st.container(border=True):
                     left_col, right_col = st.columns([4, 1])
                     left_col.markdown(f"**{c.name}**")
@@ -96,6 +103,7 @@ for ship in sorted(ctx.ships.values(), key=lambda s: s.name):
                         left_col.caption(w)
                     if right_col.button("Seç", key=f"pick{key}_{c.person_id}", use_container_width=True):
                         exit_day = assign_person(repo, cal, c.person_id, ship.id, d, replaced)
+                        log_choice(repo, ship, d, result.candidates, idx, pick_reason)
                         flash(f"{c.name}, {ship.name} gemisine eklendi. Vardiya çıkışı: {fmt_date(exit_day)}")
                         st.rerun()
             if result.rejected:
