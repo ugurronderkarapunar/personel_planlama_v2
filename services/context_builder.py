@@ -48,7 +48,7 @@ def build_context(repo, calendar: HolidayCalendar, rules: Rules | None = None) -
         history.setdefault(r["personnel_id"], set()).add(r["ship_id"])
     return Context(
         people={r["id"]: to_person(r) for r in repo.personnel()},
-        ships={r["id"]: Ship(r["id"], r["name"], r["in_shipyard"], r.get("decision_maker"))
+        ships={r["id"]: Ship(r["id"], r["name"], r["in_shipyard"], r.get("decision_maker"), r.get("required_oilers"))
                for r in repo.ships()},
         calendar=calendar,
         leaves=[Leave(r["personnel_id"], _d(r["start_date"]), _d(r["end_date"]), r["leave_type"])
