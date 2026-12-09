@@ -1,0 +1,26 @@
+# Her sabah vardiya özetini ve eksikleri Telegram'a gönderir.
+# Gerekli GitHub secret'ları: SUPABASE_URL, SUPABASE_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
+# Mesaj metni Actions log'una yazılmaz; yalnızca Telegram'a gider.
+name: Günlük Telegram özeti
+
+on:
+  schedule:
+    - cron: "30 4 * * *"   # her gün 04:30 UTC = 07:30 İstanbul
+  workflow_dispatch:
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "supabase>=2.4"
+      - name: Özeti gönder
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python scripts/daily_report.py

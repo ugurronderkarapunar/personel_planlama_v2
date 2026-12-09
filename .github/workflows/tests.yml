@@ -1,0 +1,24 @@
+# Her yüklemede (push) ve çekme isteğinde otomatik test çalışır.
+# Kırmızı ✗ görürseniz kodda sorun var demektir; Actions sekmesinden ayrıntıya bakın.
+name: Testler
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Bağımlılıkları kur (arayüz paketi gerekmez, testler sahte arayüzle çalışır)
+        run: pip install pandas openpyxl reportlab tzdata
+      - name: Sözdizimi kontrolü
+        run: python -m compileall -q app.py core db services ui pages scripts tests
+      - name: Birim testleri
+        run: python -m unittest discover -s tests -t .
+      - name: Sayfa duman testi
+        run: python -m tests.smoke_pages > /dev/null
