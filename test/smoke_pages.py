@@ -23,6 +23,7 @@ class Stop(BaseException):
 class Fake:
     def __init__(self, press=()):
         self.press, self.session_state, self.secrets, self.out = set(press), {}, {}, []
+        self.upload = None
 
     # bağlam yöneticisi gibi davranır
     def __enter__(self): return self
@@ -68,6 +69,7 @@ class Fake:
     def date_input(self, label, value=None, **k): return value or date.today()
     def button(self, label, **k): return any(p in label for p in self.press)
     def form_submit_button(self, label, **k): return False
+    def file_uploader(self, *a, **k): return self.upload
     def download_button(self, *a, **k): return False
     def form(self, *a, **k): return Fake(self.press)
     def expander(self, *a, **k): return Fake(self.press)
@@ -93,8 +95,9 @@ def seeded_repo():
     return r
 
 
-def run_page(path, repo, press=()):
+def run_page(path, repo, press=(), upload=None):
     fake = Fake(press)
+    fake.upload = upload
     mod = types.ModuleType("streamlit")
     mod.__dict__.update({n: getattr(fake, n) for n in dir(Fake) if not n.startswith("_")})
     mod.session_state, mod.secrets = fake.session_state, fake.secrets
@@ -147,7 +150,7 @@ if __name__ == "__main__":
     st_, fk = run_page("pages/11_raporlar.py", repo, press={"hazırla"})
     built = [k for k in fk.session_state if str(k).startswith("rep_")]
     print("raporlar:", st_, "uretilen:", len(built))
-    assert len(built) == 4 and all(fk.session_state[k][:2] in (b"%P", b"PK") for k in built)
+    assert len(built) == 6 and all(fk.session_state[k][:2] in (b"%P", b"PK") for k in built)
     st_, _ = run_page("pages/13_ayarlar.py", repo, press={"Kuralları kaydet"})
     print("ayarlar kaydet:", st_, repo.settings().get("monthly_capacity"))
     assert repo.settings().get("monthly_capacity") == "72"
@@ -156,10 +159,50 @@ if __name__ == "__main__":
     assert len(repo.holidays()) > 20
     st_, _ = run_page("pages/10_cok_gunlu_plan.py", repo, press={"Planı hazırla", "Planı kaydet"})
     print("cok gunlu plan:", st_, "atama:", len(repo.assignments()))
+    # Takas: iki atama oluştur, sayfadan uygula
+    from datetime import date as _d
+    from core.holidays_tr import HolidayCalendar
+    from services.assign import assign_person
+    repo = seeded_repo()
+    ships = {s_["name"]: s_["id"] for s_ in repo.ships()}
+    who = [p_["id"] for p_ in repo.personnel() if p_["role"] == "Yağcı"]
+    d0 = _d.today()
+    assign_person(repo, HolidayCalendar(), who[0], ships["GEMİ A"], d0)
+    assign_person(repo, HolidayCalendar(), who[1], ships["GEMİ B"], d0)
+    before = sorted((r["personnel_id"], r["ship_id"]) for r in repo.assignments())
+    st_, _ = run_page("pages/15_takas.py", repo, press={"Takası uygula"})
+    after = sorted((r["personnel_id"], r["ship_id"]) for r in repo.assignments())
+    print("takas:", st_, "degisti:", before != after)
+    # Kişi ve sapma sayfaları veriyle
+    for pg in ("pages/14_kisi.py", "pages/16_sapma.py"):
+        print(pg, run_page(pg, repo)[0])
+    # Excel'den toplu yükleme ve silinenleri geri getirme (Personel sayfası)
+    from services.imports import template_xlsx
+
+    class Up:
+        def getvalue(self): return template_xlsx()
+    repo = seeded_repo()
+    n0 = len(repo.personnel())
+    st_, _ = run_page("pages/2_personel.py", repo, press={"kişiyi içe aktar"}, upload=Up())
+    print("toplu yukleme:", st_, "eklenen:", len(repo.personnel()) - n0)
+    # şablondaki AHMET YILMAZ örnek veride zaten var -> atlanır, yalnızca MEHMET KAYA eklenir
+    assert len(repo.personnel()) - n0 == 1
+    victim = next(p_["id"] for p_ in repo.personnel() if p_["full_name"] == "AHMET YILMAZ")
+    repo.delete_person(victim)
+    assert victim not in [p_["id"] for p_ in repo.personnel()]
+    st_, _ = run_page("pages/2_personel.py", repo, press={"Geri getir"})
+    print("geri getir:", st_, victim in [p_["id"] for p_ in repo.personnel()])
+    assert victim in [p_["id"] for p_ in repo.personnel()]
     # Öneri akışı: "Aday öner" -> "Seç" -> atama kaydı
     repo = seeded_repo()
     st_, _ = run_page("pages/5_oneri.py", repo, press={"Aday öner", "Seç"})
     n = len(repo.assignments())
     print("oneri akisi:", st_, "atama sayisi:", n)
     assert st_ == "rerun" and n == 1, "Seç düğmesi atama yapmadı"
+    logs = repo.suggestion_logs()
+    print("secim gunlugu:", len(logs), "sira:", logs[0]["chosen_rank"] if logs else None)
+    assert len(logs) == 1 and logs[0]["chosen_rank"] == 1, "Seçim günlüğe yazılmadı"
+    st_, _ = run_page("pages/16_sapma.py", repo)
+    print("sapma raporu (kayitli):", st_)
+    assert st_ == "ok"
     sys.exit(1 if failed else 0)
