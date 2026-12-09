@@ -37,7 +37,7 @@ def _fd(d) -> str:
 
 
 class Repo:
-    NEW_TABLES = ("settings", "holidays", "leave_balances", "audit_log")
+    NEW_TABLES = ("settings", "holidays", "leave_balances", "audit_log", "suggestion_log")
 
     def __init__(self, client, cache_ttl: float = 30.0):
         self.c = client
@@ -144,15 +144,20 @@ class Repo:
     def ships(self):
         return self._select("ships", order="name")
 
-    def add_ship(self, name, in_shipyard, decision_maker):
-        row = self._insert("ships", {"name": name.strip().upper(), "in_shipyard": in_shipyard,
-                                     "decision_maker": decision_maker})
+    def add_ship(self, name, in_shipyard, decision_maker, required_oilers=None):
+        payload = {"name": name.strip().upper(), "in_shipyard": in_shipyard, "decision_maker": decision_maker}
+        if required_oilers is not None:  # sütun yoksa (migration_v3 çalışmadıysa) yalnızca değer girilince hata verir
+            payload["required_oilers"] = required_oilers
+        row = self._insert("ships", payload)
         self.audit("Gemi", f"Eklendi: {row['name']}")
         return row
 
-    def update_ship(self, id_, name, in_shipyard, decision_maker):
-        self._update("ships", id_, {"name": name.strip().upper(), "in_shipyard": in_shipyard,
-                                    "decision_maker": decision_maker})
+    def update_ship(self, id_, name, in_shipyard, decision_maker, required_oilers=None):
+        payload = {"name": name.strip().upper(), "in_shipyard": in_shipyard, "decision_maker": decision_maker}
+        cur = next((r for r in self.ships() if r["id"] == id_), {})
+        if required_oilers is not None or "required_oilers" in cur:
+            payload["required_oilers"] = required_oilers
+        self._update("ships", id_, payload)
         self.audit("Gemi", f"Güncellendi: {name.strip().upper()}")
 
     def delete_ship(self, id_):
@@ -171,7 +176,11 @@ class Repo:
 
     # ---------- personel ----------
     def personnel(self):
-        return self._select("personnel", order="full_name")
+        """Silinmemiş personel (silinenler geri getirilebilir, bkz. deleted_personnel)."""
+        return [r for r in self._select("personnel", order="full_name") if not r.get("deleted_at")]
+
+    def deleted_personnel(self):
+        return [r for r in self._select("personnel", order="full_name") if r.get("deleted_at")]
 
     def save_person(self, data: dict, history_ship_ids=(), id_=None):
         if not is_upper_tr(data["full_name"]):
@@ -189,10 +198,25 @@ class Repo:
                                f"({data['role']}, {data['status']})")
         return pid
 
-    def delete_person(self, id_):
+    def delete_person(self, id_) -> bool:
+        """Personeli siler. deleted_at sütunu varsa kayıt saklanır ve geri getirilebilir (True döner).
+        Sütun yoksa (migration_v3 çalışmadıysa) kalıcı silinir (False döner)."""
+        from datetime import datetime, timezone
         name = self._pname(id_)
-        self._delete("personnel", id=id_)
-        self.audit("Personel", f"Silindi: {name}")
+        try:
+            self._update("personnel", id_, {"deleted_at": datetime.now(timezone.utc).isoformat(),
+                                            "active": False})
+            self.audit("Personel", f"Silindi (geri getirilebilir): {name}")
+            return True
+        except AppError:
+            self._delete("personnel", id=id_)
+            self.audit("Personel", f"Silindi (kalıcı): {name}")
+            return False
+
+    def restore_person(self, id_):
+        name = self._pname(id_)
+        self._update("personnel", id_, {"deleted_at": None, "active": True})
+        self.audit("Personel", f"Geri getirildi: {name}")
 
     def history(self):
         return self._select("personnel_history")
@@ -253,6 +277,30 @@ class Repo:
             self.audit("Atama geri alındı", f"{self._pname(row['personnel_id'])} → "
                                             f"{self._sname(row['ship_id'])}, {_fd(row['work_date'])}")
 
+    def swap_assignments(self, row1: dict, row2: dict) -> None:
+        """İki atamayı takas eder. Aynı günse gemileri, farklı günse kişileri değiştirir."""
+        p1, p2 = self._pname(row1["personnel_id"]), self._pname(row2["personnel_id"])
+        s1, s2 = self._sname(row1["ship_id"]), self._sname(row2["ship_id"])
+        d1, d2 = _fd(row1["work_date"]), _fd(row2["work_date"])
+        if str(row1["work_date"])[:10] == str(row2["work_date"])[:10]:
+            self._update("assignments", row1["id"], {"ship_id": row2["ship_id"]})
+            self._update("assignments", row2["id"], {"ship_id": row1["ship_id"]})
+        else:
+            self._update("assignments", row1["id"], {"personnel_id": row2["personnel_id"]})
+            self._update("assignments", row2["id"], {"personnel_id": row1["personnel_id"]})
+        self.audit("Takas", f"{p1} ({s1}, {d1}) ⇄ {p2} ({s2}, {d2})")
+
+    def log_suggestion(self, entry: dict) -> None:
+        """Öneri-seçim günlüğü; en iyi çaba (yazılamazsa asıl işlem etkilenmez)."""
+        try:
+            self.c.table("suggestion_log").insert(entry).execute()
+        except Exception:  # noqa: BLE001
+            pass
+
+    @_wrap("ERR-PLN-002")
+    def suggestion_logs(self, limit: int = 1000):
+        return self.c.table("suggestion_log").select("*").order("id", desc=True).limit(limit).execute().data or []
+
     # ---------- ayarlar ----------
     def settings(self) -> dict:
         return {r["key"]: r["value"] for r in self._try_select("settings")}
@@ -305,7 +353,7 @@ class Repo:
 
     TABLES = ("machine_types", "ships", "ship_machines", "personnel", "personnel_history",
               "leaves", "opinions", "assignments")
-    OPTIONAL_TABLES = ("settings", "holidays", "leave_balances", "audit_log")
+    OPTIONAL_TABLES = ("settings", "holidays", "leave_balances", "audit_log", "suggestion_log")
 
     @_wrap("ERR-PLN-011")
     def export_all(self) -> dict:
