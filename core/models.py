@@ -29,6 +29,7 @@ class Ship:
     name: str
     in_shipyard: bool = False
     decision_maker: Optional[str] = None  # "Kaptan" | "Çarkçı" | None
+    required_oilers: Optional[int] = None  # vardiya gününde gereken en az yağcı (None = belirtilmedi)
 
 
 @dataclass(frozen=True)
