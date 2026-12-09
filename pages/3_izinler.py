@@ -6,6 +6,7 @@ import streamlit as st
 from core.constants import LEAVE_TYPES, ROLE_OILER
 from core.errors import ValidationError
 from core.leave_balance import annual_days_used, remaining
+from core.leave_impact import leave_impact
 from core.schedule import iter_days
 from core.validators import leave_day_count, validate_leave
 from services.context_builder import load_rules
@@ -41,6 +42,20 @@ with tab_leave:
             st.caption(f"Bu aralıkta {len(special)} bayram/arefe günü var.")
         back = st.date_input("İş başı tarihi", value=end + timedelta(days=1), key=f"back_{start}_{end}",
                              format="DD.MM.YYYY")
+        impact = []
+        with guarded():
+            impact = leave_impact(pid, start, end, load_ctx())
+        if impact:
+            lack = [i for i in impact if i.shortfall > 0]
+            days_txt = ", ".join(f"{i.day:%d.%m}" for i in lack)
+            if lack:
+                st.warning(f"Bu izin {impact[0].ship_name} gemisinde {len(impact)} günde eksik yaratıyor. "
+                           f"{len(lack)} gün için uygun aday bulunamıyor: {days_txt}")
+            else:
+                st.info(f"Bu izin {impact[0].ship_name} gemisinde {len(impact)} günde eksik yaratıyor; "
+                        "hepsi için uygun aday var.")
+        else:
+            st.caption("Bu izin vardiya eksikliği yaratmıyor.")
         if st.button("İzni kaydet", type="primary"):
             with guarded():
                 validate_leave(start, end, back)
