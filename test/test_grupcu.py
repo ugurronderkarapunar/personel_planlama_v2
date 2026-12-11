@@ -1,0 +1,52 @@
+import unittest
+
+from datetime import date
+
+from core.constants import STATUS_FIXED
+from core.holidays_tr import HolidayCalendar
+from core.leave_impact import leave_impact
+from core.models import Context, Person, Ship
+from services.context_builder import to_person
+
+
+class GrupcuTests(unittest.TestCase):
+    def setUp(self):
+        # Pzt-Çar-Cum vardiyası, ana gemi 1 (Beykoz); Cuma 2 numaralı gemide (Moda)
+        self.p = Person(id=1, name="ALİ", role="Yağcı", status=STATUS_FIXED,
+                        shift_days=(0, 2, 4), ship_id=1, weekday_ships=((4, 2),))
+
+    def test_gun_gemisi(self):
+        self.assertEqual(self.p.ship_for_weekday(0), 1)
+        self.assertEqual(self.p.ship_for_weekday(4), 2)
+
+    def test_grupcu_degilse_ana_gemi(self):
+        q = Person(id=2, name="VELİ", role="Yağcı", status=STATUS_FIXED, shift_days=(1,), ship_id=3)
+        self.assertEqual(q.ship_for_weekday(1), 3)
+        self.assertEqual(q.all_ship_ids(), {3})
+
+    def test_tum_gemiler(self):
+        self.assertEqual(self.p.all_ship_ids(), {1, 2})
+
+    def test_veritabani_satiri_okunur(self):
+        row = {"id": 1, "full_name": "ALİ", "role": "Yağcı", "status": STATUS_FIXED, "shift_days": [0, 2, 4],
+               "ship_id": 1, "weekday_ships": [{"weekday": 4, "ship_id": 2}], "active": True}
+        self.assertEqual(to_person(row).weekday_ships, ((4, 2),))
+
+    def test_eski_satirda_grupcu_alani_yok(self):
+        row = {"id": 1, "full_name": "ALİ", "role": "Yağcı", "status": STATUS_FIXED, "shift_days": [0],
+               "ship_id": 1, "active": True}
+        self.assertEqual(to_person(row).weekday_ships, ())
+
+
+class GrupcuLeaveImpactTests(unittest.TestCase):
+    def test_izin_her_gunu_o_gunun_gemisinde_degerlendirir(self):
+        # Tek yağcı grupçu: Pzt-Çar Beykoz (1), Cuma Moda (2). Her gemide en az 1 yağcı gerekli.
+        ships = {1: Ship(1, "BEYKOZ", required_oilers=1), 2: Ship(2, "MODA", required_oilers=1)}
+        p = Person(id=1, name="ALİ", role="Yağcı", status=STATUS_FIXED,
+                   shift_days=(0, 2, 4), ship_id=1, weekday_ships=((4, 2),))
+        ctx = Context(people={1: p}, ships=ships, calendar=HolidayCalendar())
+        imp = leave_impact(1, date(2026, 12, 7), date(2026, 12, 11), ctx)  # Pzt-Cuma
+        self.assertEqual([(i.day, i.ship_name) for i in imp],
+                         [(date(2026, 12, 7), "BEYKOZ"), (date(2026, 12, 9), "BEYKOZ"),
+                          (date(2026, 12, 11), "MODA")])
+        self.assertTrue(all(i.covered == 0 for i in imp))
