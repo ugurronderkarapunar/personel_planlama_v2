@@ -2,10 +2,11 @@ import unittest
 
 from datetime import date
 
-from core.constants import STATUS_FIXED
+from core.constants import STATUS_FIXED, STATUS_GROUP
 from core.holidays_tr import HolidayCalendar
 from core.leave_impact import leave_impact
 from core.models import Context, Person, Ship
+from core.schedule import fixed_shift_dates
 from services.context_builder import to_person
 
 
@@ -50,3 +51,12 @@ class GrupcuLeaveImpactTests(unittest.TestCase):
                          [(date(2026, 12, 7), "BEYKOZ"), (date(2026, 12, 9), "BEYKOZ"),
                           (date(2026, 12, 11), "MODA")])
         self.assertTrue(all(i.covered == 0 for i in imp))
+
+
+class GrupcuStatusTests(unittest.TestCase):
+    def test_grupcu_durumu_sabit_gibi_vardiya_uretir(self):
+        p = Person(id=1, name="ALİ", role="Yağcı", status=STATUS_GROUP, shift_days=(0, 4), ship_id=1,
+                   weekday_ships=((0, 1), (4, 2)))
+        ctx = Context(people={1: p}, ships={}, calendar=HolidayCalendar())
+        self.assertEqual(fixed_shift_dates(p, date(2026, 12, 7), date(2026, 12, 11), ctx),
+                         {date(2026, 12, 7), date(2026, 12, 11)})
