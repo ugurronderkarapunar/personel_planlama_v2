@@ -43,7 +43,7 @@ def person_cells(p: Person, days: list, ctx: Context) -> list:
             cells.append(Cell("assigned", assigned[d]))
         elif d in fixed:
             cells.append(Cell("watch" if p.status == STATUS_YARD_WATCH else "shift",
-                              p.yard_ship_id if p.status == STATUS_YARD_WATCH else p.ship_id))
+                              p.yard_ship_id if p.status == STATUS_YARD_WATCH else p.ship_for_weekday(d.weekday())))
         elif p.status == STATUS_YARD_DAY and d.weekday() in p.yard_days:
             cells.append(Cell("yard"))
         elif (d - timedelta(days=1)) in worked:
