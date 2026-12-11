@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from .constants import FIXED_LIKE
 from .constants import STATUS_FIXED, STATUS_YARD_WATCH
 from .models import Context, Person
 
@@ -34,7 +35,7 @@ def fixed_shift_dates(person: Person, start: date, end: date, ctx: Context) -> s
 
     İzinli günler hariçtir. Tersane 8-5 günleri gemi vardiyası değildir, dahil edilmez.
     """
-    if person.status == STATUS_FIXED:
+    if person.status in FIXED_LIKE:
         weekdays = person.shift_days
     elif person.status == STATUS_YARD_WATCH:
         weekdays = person.yard_days
