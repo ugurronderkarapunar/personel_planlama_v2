@@ -5,10 +5,10 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from .constants import STATUS_FIXED, STATUS_YARD_WATCH
-from .models import Context, Leave
+from .models import Assignment, Context, Leave
 from .multiday import plan_days
 from .overview import day_overview
-from .schedule import iter_days
+from .schedule import fixed_shift_dates, iter_days
 
 
 @dataclass
@@ -23,23 +23,43 @@ class DayImpact:
         return self.need - self.covered
 
 
+def ship_on_day(p, d: date, ctx: Context):
+    """Kişinin d gününde düzenli olarak çalışacağı gemi (grupçu ise o günün gemisi); yoksa None."""
+    if p.status == STATUS_FIXED:
+        return p.ship_for_weekday(d.weekday()) if d in fixed_shift_dates(p, d, d, ctx) else None
+    if p.status == STATUS_YARD_WATCH:
+        return p.yard_ship_id if d in fixed_shift_dates(p, d, d, ctx) else None
+    return None
+
+
 def leave_impact(person_id: int, start: date, end: date, ctx: Context) -> list:
-    """Gerçek veriyi DEĞİŞTİRMEDEN, izin girilirse oluşacak eksikleri ve karşılanabilirliği hesaplar."""
+    """Gerçek veriyi DEĞİŞTİRMEDEN, izin girilirse oluşacak eksikleri ve karşılanabilirliği hesaplar.
+
+    Her gün, kişinin o gün çalışacağı gemiye göre değerlendirilir (grupçu personelde gemi güne göre değişir).
+    Aynı gündeki birden çok gemi için seçilen yedekler, sonraki gemilerde tekrar seçilmez.
+    """
     p = ctx.people.get(person_id)
     if p is None:
         return []
-    ship_id = p.ship_id if p.status == STATUS_FIXED else (p.yard_ship_id if p.status == STATUS_YARD_WATCH else None)
-    if ship_id is None or ship_id not in ctx.ships:
-        return []
     ctx2 = replace(ctx, leaves=list(ctx.leaves) + [Leave(person_id, start, end, "Yıllık")])
-    need = {}
+
+    need_by_ship: dict = {}   # ship_id -> {gün: eksik kişi}
     for d in iter_days(start, end):
-        before = next(s for s in day_overview(d, ctx).ships if s.ship.id == ship_id).missing
-        after = next(s for s in day_overview(d, ctx2).ships if s.ship.id == ship_id).missing
+        sid = ship_on_day(p, d, ctx)
+        if sid is None or sid not in ctx.ships:
+            continue
+        before = next(s for s in day_overview(d, ctx).ships if s.ship.id == sid).missing
+        after = next(s for s in day_overview(d, ctx2).ships if s.ship.id == sid).missing
         if after > before:
-            need[d] = after - before
-    if not need:
-        return []
-    plans = plan_days(ship_id, list(need), ctx2, need=need, exclude_ids={person_id})
-    name = ctx.ships[ship_id].name
-    return [DayImpact(pl.day, name, pl.need, len(pl.picks)) for pl in plans]
+            need_by_ship.setdefault(sid, {})[d] = after - before
+
+    results = []
+    for sid in sorted(need_by_ship, key=lambda i: ctx.ships[i].name):
+        days_need = need_by_ship[sid]
+        plans = plan_days(sid, list(days_need), ctx2, need=days_need, exclude_ids={person_id})
+        name = ctx.ships[sid].name
+        results += [DayImpact(pl.day, name, pl.need, len(pl.picks)) for pl in plans]
+        # Bu gemide seçilen yedekler, aynı günün diğer gemi hesabında yeniden seçilmesin
+        ctx2 = replace(ctx2, assignments=list(ctx2.assignments) + [
+            Assignment(c.person_id, sid, pl.day) for pl in plans for c in pl.picks])
+    return sorted(results, key=lambda r: r.day)
