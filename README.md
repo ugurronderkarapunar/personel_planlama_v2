@@ -1,4 +1,4 @@
-[README.md](https://github.com/user-attachments/files/36108625/README.md)
+[README.md](https://github.com/user-attachments/files/36214337/README.md)
 # Personel Planlama
 
 Gemi personeli için vardiya önerisi ve saat hesabı uygulaması. Streamlit (arayüz) + Supabase (veri).
@@ -117,6 +117,19 @@ Mesaj personel adı içerir; yalnızca Telegram'a gider, Actions log'una yazılm
 Her `git push` ve çekme isteğinde sözdizimi, 120+ birim testi ve sayfa duman testi çalışır. Actions sekmesinde yeşil ✓ veya
 kırmızı ✗ görürsünüz. Dikkat: Streamlit Cloud yine de yeni kodu yayınlar, test başarısızlığı yayını durdurmaz; durdurmak için
 GitHub'da *branch protection* kuralı gerekir. Kırmızı ✗ görürseniz Reboot etmeden önce Actions çıktısına bakın.
+
+## Sürümleme ve çalışan sürüme geri dönüş
+Sürüm numarası kenar çubuğunda ve *Ayarlar > Sistem kontrolü*'nde görünür; değişiklikler `CHANGELOG.md` dosyasındadır.
+Çalıştığını doğruladığınız her sürümü GitHub'da **etiketleyin** (ör. `v3.1.0`). Sorun çıkarsa etiketten bir `stable` dalı açıp
+uygulamayı ona bağlayarak dakikalar içinde dönebilirsiniz. **Veriler Supabase'dedir, koddan bağımsızdır; geri dönünce kaybolmaz.**
+Veritabanı değişiklikleri yalnızca ekleme yaptığı için eski kod yeni şemayla çalışır (bir test bunu denetler).
+Adım adım anlatım ve yayın öncesi kontrol listesi: **`SURUMLEME.md`**.
+
+## Manuel test
+`docs/Personel_Planlama_Test_Senaryolari.xlsx`: 219 senaryo (kritik/önemli/küçük önceliklerle), test verisi, otomatik özet ve
+"yayına alma kararı" hücresi, hata kaydı sayfası. Test personelini hızlı yüklemek için `docs/personel_test_verisi.xlsx`
+(önce TEST-A, TEST-B, TEST-C gemilerini ve makine eşleştirmesini girin). **Testleri gerçek veriyle değil, ikinci bir TEST
+ortamında (ayrı Supabase + ayrı Streamlit uygulaması) yapın.**
 
 ## Bilmeniz gerekenler
 - **Supabase duraklatma:** ücretsiz projeler bir süre (yaklaşık 1 hafta) kullanılmazsa duraklatılabilir. Supabase panelinden
