@@ -108,6 +108,13 @@ class Repo:
         except Exception:  # noqa: BLE001
             return False
 
+    def column_exists(self, table: str, column: str) -> bool:
+        try:
+            self.c.table(table).select(column).limit(1).execute()
+            return True
+        except Exception:  # noqa: BLE001
+            return False
+
     # ---------- değişiklik geçmişi ----------
     def audit(self, action: str, summary: str) -> None:
         """En iyi çaba: geçmiş yazılamazsa asıl işlem etkilenmez."""
