@@ -44,6 +44,11 @@ class Fake:
         return lambda f: f
     cache_data = cache_resource
 
+    @property
+    def sidebar(self):
+        """Gerçek st.sidebar bir bileşendir ('with st.sidebar:' ile kullanılır)."""
+        return Fake(self.press)
+
     def columns(self, spec, **k):
         n = spec if isinstance(spec, int) else len(spec)
         return [Fake(self.press) for _ in range(n)]
