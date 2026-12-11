@@ -2,6 +2,8 @@
 import pandas as pd
 import streamlit as st
 
+from core.importer import parse_ship_rows
+from services.imports import apply_ship_import, read_ship_xlsx, ship_template_xlsx
 from ui.common import fetch, flash, get_repo, guarded, show_flash
 
 repo = get_repo()
@@ -17,6 +19,26 @@ tab_ship, tab_machine, tab_link = st.tabs(["Gemiler", "Makine tipleri", "Eşleş
 
 # ---------------- Gemiler ----------------
 with tab_ship:
+    with st.expander("Excel ile toplu gemi yükleme"):
+        st.caption("Şablondaki Gemi Adı ve Makine Tipi sütunlarını doldurup yükleyin. "
+                   "Makine tipleri yoksa otomatik oluşturulur.")
+        st.download_button("Gemi şablonunu indir (Excel)", ship_template_xlsx(),
+                           file_name="gemi_sablonu.xlsx")
+        up = st.file_uploader("Doldurulmuş gemi Excel dosyası (.xlsx)", type=["xlsx"], key="ship_imp_file")
+        if up is not None and st.button("Dosyayı yükle", type="primary", key="ship_imp_go"):
+            with guarded():
+                res = parse_ship_rows(read_ship_xlsx(up.getvalue()))
+                if res.errors:
+                    for e in res.errors:
+                        st.error(e)
+                    st.warning("Hatalar düzeltilmeden hiçbir gemi yüklenmedi.")
+                else:
+                    stats = apply_ship_import(repo, res.items)
+                    flash(f"Gemi yükleme tamamlandı: {stats['gemi_eklendi']} yeni gemi, "
+                          f"{stats['gemi_guncellendi']} mevcut gemi güncellendi, "
+                          f"{stats['makine_eklendi']} yeni makine tipi.")
+                    st.rerun()
+
     st.subheader("Gemi ekle")
     with st.form("ship_add", clear_on_submit=True):
         name = st.text_input("Gemi adı")
