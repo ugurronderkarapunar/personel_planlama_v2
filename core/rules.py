@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Optional
 
+from .constants import FIXED_LIKE
 from .constants import (
     DAY_AREFE,
     DAY_BAYRAM, ROLE_CAPTAIN, ROLE_ENGINEER, ROLE_OILER, STATUS_FIXED, STATUS_YARD_DAY, WEEKDAYS,
@@ -65,7 +66,7 @@ def rule_not_weekly_off(p: Person, d: date) -> Optional[Reason]:
 
 def rule_shift_day_for_fixed(p: Person, d: date) -> Optional[Reason]:
     """Yalnızca Sabit personel için: gün vardiya günlerinden biri olmalı. İzinci için aranmaz."""
-    if p.status == STATUS_FIXED and d.weekday() not in p.shift_days:
+    if p.status in FIXED_LIKE and d.weekday() not in p.shift_days:
         return Reason("VARDIYA_GUNU_DEGIL", "O gün vardiya günü değil (hafta izinli)")
     return None
 
