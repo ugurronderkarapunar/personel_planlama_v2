@@ -1,4 +1,4 @@
-[CHANGELOG.md](https://github.com/user-attachments/files/36219880/CHANGELOG.md)
+[CHANGELOG.md](https://github.com/user-attachments/files/36238015/CHANGELOG.md)
 # Değişiklik günlüğü
 
 Sürüm numarası: **MAJOR.MINOR.PATCH**. Yeni özellik MINOR, hata düzeltmesi PATCH, büyük yeniden yapılanma MAJOR artırır.
@@ -11,6 +11,7 @@ Veritabanı değişiklikleri **yalnızca eklemelidir**; bu yüzden eski sürüm 
 - Yeni durum: Grupçu. Vardiya günlerinin her biri ayrı bir gemide olabilir (ör. Pzt-Çar Beykoz, Cuma Moda);
   Personel formunda her gün için gemi seçilir ve vardiya planı özet olarak gösterilir. Günlük durum, Takvim, Öneri,
   Kural kontrolleri, Personel listesi ve izin etki analizi bu gemiyi kullanır (izin, gün-gemi bazında değerlendirilir). `supabase/migration_v4.sql` (yalnızca ekleme) çalıştırılmalıdır.
+- Gemi ve makine sayfasına Excel ile toplu gemi yükleme eklendi (şablon: Gemi Adı, Makine Tipi). Eksik makine tipleri otomatik oluşturulur; mevcut gemiler tekrar eklenmez.
 - Sürüm notu sayfaların altında; açılır "Sürüm notu" bölümünde bu sürümün değişiklikleri görünür.
 
 ## 3.1.0 - 2026-12-09
