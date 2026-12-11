@@ -34,8 +34,15 @@ navigation = st.navigation({
         st.Page("pages/7_yedek_hatalar.py", title="Yedek ve hatalar", icon=":material/backup:"),
     ],
 })
-from core.version import APP_VERSION, RELEASE_DATE  # noqa: E402
+from core.version import APP_VERSION, RELEASE_DATE, current_release_notes  # noqa: E402
 
-with st.sidebar:
+try:
+    navigation.run()
+finally:
+    # Sürüm notu her sayfanın altında; sayfa st.stop() ile durdurulsa bile çizilir.
+    st.divider()
     st.caption(f"Sürüm {APP_VERSION} ({RELEASE_DATE})")
-navigation.run()
+    notes = current_release_notes()
+    if notes:
+        with st.expander("Sürüm notu"):
+            st.markdown(notes)
