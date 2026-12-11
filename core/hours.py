@@ -2,7 +2,7 @@
 
 Gün kuralları (vardiya çıkışı = vardiya yapılan günün ertesi günü):
   normal gün : çalıştı 6 saat | çıkış 0
-  arefe      : çıkış 10 (6+4) | çıkış yoksa 0 | çalıştı 6 (normal kalem; kuralda belirtilmediği için varsayım)
+  arefe      : çalıştı 10 (6+4, bayram/arefe kalemi) | çıkış 0 (arefe çıkışı saat yazmaz)
   bayram     : çalıştı 14 (6+8) | çıkış 6
 """
 from __future__ import annotations
@@ -21,13 +21,12 @@ def day_hours(day_type: str, worked: bool, exit_day: bool, rules: Rules = DEFAUL
     if worked:
         if day_type == DAY_BAYRAM:
             holiday += rules.bayram_worked_hours
+        elif day_type == DAY_AREFE:
+            holiday += rules.arefe_worked_hours
         else:
             normal += rules.shift_hours
-    if exit_day:
-        if day_type == DAY_AREFE:
-            holiday += rules.arefe_exit_hours
-        elif day_type == DAY_BAYRAM:
-            holiday += rules.bayram_exit_hours
+    if exit_day and day_type == DAY_BAYRAM:
+        holiday += rules.bayram_exit_hours
     return normal, holiday
 
 
