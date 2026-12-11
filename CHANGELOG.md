@@ -1,4 +1,4 @@
-[CHANGELOG.md](https://github.com/user-attachments/files/36218366/CHANGELOG.md)
+[CHANGELOG.md](https://github.com/user-attachments/files/36219880/CHANGELOG.md)
 # Değişiklik günlüğü
 
 Sürüm numarası: **MAJOR.MINOR.PATCH**. Yeni özellik MINOR, hata düzeltmesi PATCH, büyük yeniden yapılanma MAJOR artırır.
@@ -8,8 +8,8 @@ Veritabanı değişiklikleri **yalnızca eklemelidir**; bu yüzden eski sürüm 
 ## 3.2.0 - 2026-12-11
 - Arefe kuralı: arefe günü çalışılırsa 10 saat (6+4) bayram/arefe saati sayılır; arefe günü vardiya çıkışı artık saat yazmaz.
   Ayarlar'da "Arefe günü vardiya çıkışı" yerine "Arefe günü çalışma (saat)" alanı var. Arefe, aylık normal kapasiteye sayılmaz.
-- Grupçu personel: sabit personelin bazı vardiya günleri ana gemisi dışında bir gemide olabilir
-  (ör. Pzt-Çar Beykoz, Cuma Moda). Personel formundaki "Grupçu" bölümünden girilir; Günlük durum, Takvim, Öneri,
+- Yeni durum: Grupçu. Vardiya günlerinin her biri ayrı bir gemide olabilir (ör. Pzt-Çar Beykoz, Cuma Moda);
+  Personel formunda her gün için gemi seçilir ve vardiya planı özet olarak gösterilir. Günlük durum, Takvim, Öneri,
   Kural kontrolleri, Personel listesi ve izin etki analizi bu gemiyi kullanır (izin, gün-gemi bazında değerlendirilir). `supabase/migration_v4.sql` (yalnızca ekleme) çalıştırılmalıdır.
 - Sürüm notu sayfaların altında; açılır "Sürüm notu" bölümünde bu sürümün değişiklikleri görünür.
 
