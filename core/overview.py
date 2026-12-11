@@ -6,6 +6,7 @@ from datetime import date, timedelta
 
 from typing import Optional
 
+from .constants import FIXED_LIKE
 from .constants import ROLE_OILER, STATUS_FIXED, STATUS_YARD_DAY, STATUS_YARD_WATCH
 from .models import Context, Person, Ship
 from .schedule import fixed_shift_dates, is_on_leave, worked_dates
@@ -41,7 +42,7 @@ def worked_ship_on(p: Person, d: date, ctx: Context):
         if a.person_id == p.id and a.work_date == d:
             return a.ship_id
     if d in fixed_shift_dates(p, d, d, ctx):
-        return p.ship_for_weekday(d.weekday()) if p.status == STATUS_FIXED else p.yard_ship_id
+        return p.ship_for_weekday(d.weekday()) if p.status in FIXED_LIKE else p.yard_ship_id
     return None
 
 
@@ -51,7 +52,7 @@ def day_overview(d: date, ctx: Context) -> DayOverview:
     for ship in sorted(ctx.ships.values(), key=lambda s: s.name):
         sd = ShipDay(ship=ship)
         for p in people:
-            if p.status == STATUS_FIXED and p.ship_for_weekday(d.weekday()) == ship.id and d.weekday() in p.shift_days:
+            if p.status in FIXED_LIKE and p.ship_for_weekday(d.weekday()) == ship.id and d.weekday() in p.shift_days:
                 if is_on_leave(p.id, d, ctx):
                     sd.absent.append(p)
                 else:
