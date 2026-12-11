@@ -1,4 +1,4 @@
-[README.md](https://github.com/user-attachments/files/36218393/README.md)
+[README.md](https://github.com/user-attachments/files/36219922/README.md)
 # Personel Planlama
 
 Gemi personeli için vardiya önerisi ve saat hesabı uygulaması. Streamlit (arayüz) + Supabase (veri).
@@ -150,7 +150,7 @@ Aşağıdakiler mantıksal varsayımlardır ve `core/` içindedir:
 - Vardiya çıkışı, vardiya yapılan günün **ertesi günüdür** ve atamadan türetilir.
 - Aynı gün hem arefe hem bayram işaretliyse arefe önceliklidir. `resmi_tatil` kayıtları saat hesabında bayram gibi sayılır.
 - Arefe günü **çalışılırsa** 10 saat (6+4) bayram/arefe saati sayılır; arefe günü vardiya çıkışı saat yazmaz.
-- **Grupçu** personel: sabit personelin belirli vardiya günleri ana gemisi dışında bir gemide olabilir (Personel formu > Grupçu).
+- **Grupçu** durumu: vardiya günlerinin her biri ayrı bir gemide olabilir (Personel formu > Durum: Grupçu). Excel'den eklenemez.
 - Bayram/arefe saatleri 72 saatlik normal kapasiteye sayılmaz.
 - Tersane Nöbet gemi vardiyası sayılır (6 saat, ertesi gün vardiya çıkışı, haftalık 3 sınırına dahil).
 - Sabit personelin düzenli vardiyaları da aylık saate dahildir.
