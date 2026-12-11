@@ -1,0 +1,28 @@
+# Değişiklik günlüğü
+
+Sürüm numarası: **MAJOR.MINOR.PATCH**. Yeni özellik MINOR, hata düzeltmesi PATCH, büyük yeniden yapılanma MAJOR artırır.
+Her sürüm GitHub'da `v3.1.0` gibi bir **etiket (tag)** ile işaretlenir; geri dönüş için bkz. `SURUMLEME.md`.
+Veritabanı değişiklikleri **yalnızca eklemelidir**; bu yüzden eski sürüm kodu yeni şemayla da çalışır (bir test bunu denetler).
+
+## 3.1.0 - 2026-12-09
+- Sürüm numarası ve değişiklik günlüğü; sürüm kenar çubuğunda ve Ayarlar > Sistem kontrolü'nde görünür.
+- Özellik uyumluluk kontrolü: hangi migration'ın eksik olduğunu gösterir.
+- Veritabanı migration dosyalarının yalnızca eklemeli olduğunu denetleyen test.
+- `SURUMLEME.md`: etiketleme, çalışan sürüme geri dönüş, veri güvenliği.
+- `docs/Personel_Planlama_Test_Senaryolari.xlsx`: 219 manuel test senaryosu (mutlu yol, negatif, sınır, veri bütünlüğü,
+  dayanıklılık, mobil), otomatik özet ve yayına alma kararı; `docs/personel_test_verisi.xlsx`: Toplu yükleme ile yüklenebilen test personeli.
+
+## 3.0.0 - 2026-12-09
+- Gemi başına gereken yağcı sayısı, izin etki analizi, adil dağılım, vardiya takası.
+- Fazla mesai/puantaj raporu, Kişi sayfası, Excel'den toplu personel yükleme.
+- Silinen personeli geri getirme, Sapma raporu, Telegram günlük özeti.
+- GitHub Actions ile otomatik test. `supabase/migration_v3.sql`.
+
+## 2.0.0 - 2026-12-09
+- Günlük durum, Takvim, Çok günlü plan, İzin bakiyesi, Uyarılar, Geçmiş.
+- Ayarlanabilir kurallar ve ekrandan bayram takvimi, Excel/PDF raporları, Tablo/Kart görünümü.
+- Haftalık yedek ve Supabase ping iş akışları. `supabase/migration_v2.sql`.
+
+## 1.0.0 - ilk sürüm
+- Gemi, makine, personel, izin, görüş sayfaları; öneri algoritması (en fazla 4 aday), vardiya çıkışı,
+  aylık saat hesabı (bayram/arefe kuralları), hata kodları ve loglama, Supabase veri depolama.
