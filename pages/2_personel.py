@@ -40,6 +40,7 @@ status = st.selectbox("Durum", allowed_status,
 
 ship_id = yard_ship = None
 shift_days, yard_days = [], []
+grupcu = []  # grupçu: (gün, gemi_id) listesi
 
 if status == STATUS_FIXED:
     ship_id = st.selectbox("Mevcut gemi", ship_ids, key=k + "ship",
@@ -48,6 +49,20 @@ if status == STATUS_FIXED:
     shift_days = st.multiselect("Vardiya günleri (en fazla 3, ardışık olmayan)", list(range(7)),
                                 default=list(cur.get("shift_days") or []), key=k + "shift",
                                 format_func=weekday_label)
+    cur_gships = {x["weekday"]: x["ship_id"] for x in (cur.get("weekday_ships") or [])
+                  if x.get("ship_id") is not None}
+    ship_opts = [s_["id"] for s_ in ships]
+    with st.expander("Grupçu: bazı vardiya günleri başka gemide mi?"):
+        st.caption("Örnek: Pzt-Çar Beykoz'da, Cuma Moda gemisinde ise Cuma'yı seçip gemisini belirtin. "
+                   "Seçilmeyen günler ana gemide çalışılır.")
+        other_days = st.multiselect("Başka gemide çalışılan günler", shift_days,
+                                    default=[wd for wd in cur_gships if wd in shift_days],
+                                    key=k + "gday", format_func=weekday_label)
+        for wd in (other_days if ship_opts else []):
+            gs = st.selectbox(f"{weekday_label(wd)} günü gemisi", ship_opts, key=k + f"gship{wd}",
+                              index=ship_opts.index(cur_gships[wd]) if cur_gships.get(wd) in ship_opts else 0,
+                              format_func=lambda i: ship_name[i])
+            grupcu.append((wd, gs))
 elif status == STATUS_RELIEF:
     st.caption("İzincinin sabit vardiya günü yoktur; izin alan personelin yerine öneriyle gönderilir.")
     ship_id = st.selectbox("Mevcut gemi (varsa)", ship_ids, key=k + "ship",
@@ -101,10 +116,13 @@ if c1.button("Kaydet", type="primary", use_container_width=True):
             ydays = validate_yard_days(yard_days, off)
             if status == STATUS_YARD_WATCH and yard_ship is None:
                 raise ValidationError("Nöbet için gemi seçilmelidir.")
+        gpayload = [{"weekday": wd, "ship_id": sid} for wd, sid in grupcu
+                    if sid is not None and sid != ship_id]
+        extra = {"weekday_ships": gpayload} if (gpayload or cur.get("weekday_ships")) else {}
         repo.save_person({
             "full_name": full_name, "role": role, "status": status, "shift_days": list(days),
             "weekly_off": off, "ship_id": ship_id, "yard_days": list(ydays),
-            "yard_ship_id": yard_ship, "active": active}, history_ids, id_=sel)
+            "yard_ship_id": yard_ship, "active": active, **extra}, history_ids, id_=sel)
         flash(f"{full_name} kaydedildi.")
         st.rerun()
 
@@ -127,6 +145,8 @@ if people:
         rows.append({
             "Ad soyad": p["full_name"], "Rol": p["role"], "Durum": p["status"],
             "Gemi": ship_name.get(p.get("ship_id") or p.get("yard_ship_id"), "—"),
+            "Başka gemide": ", ".join(f'{WEEKDAYS[x["weekday"]]}: {ship_name.get(x["ship_id"], "?")}'
+                                      for x in (p.get("weekday_ships") or [])) or "—",
             "Vardiya / tersane günleri": ", ".join(WEEKDAYS[i] for i in (sd or list(p.get("yard_days") or []))) or "—",
             "Haftalık izin": WEEKDAYS[off] if off is not None else "—",
             "Hafta izinli": ", ".join(rest) or "—", "Aktif": "Evet" if p["active"] else "Hayır"})
