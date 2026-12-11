@@ -20,7 +20,19 @@ class Person:
     ship_id: Optional[int] = None   # mevcut gemi
     yard_days: tuple = ()           # Tersane 8-5 / Nöbet günleri
     yard_ship_id: Optional[int] = None  # Nöbet tutulan gemi
+    weekday_ships: tuple = ()       # grupçu: ((gün, gemi_id), ...) o gün ana gemi yerine bu gemide çalışır
     active: bool = True
+
+    def ship_for_weekday(self, weekday: int) -> Optional[int]:
+        """Sabit personelin verilen haftanın gününde çalışacağı gemi (grupçu değilse ana gemi)."""
+        for wd, sid in self.weekday_ships:
+            if wd == weekday:
+                return sid
+        return self.ship_id
+
+    def all_ship_ids(self) -> set:
+        """Ana gemi ve grupçu gün gemileri (ilişki ve değerlendirme için)."""
+        return {self.ship_id, *(sid for _, sid in self.weekday_ships)} - {None}
 
 
 @dataclass(frozen=True)
