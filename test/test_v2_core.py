@@ -29,7 +29,7 @@ class SettingsTests(unittest.TestCase):
     def test_varsayilanlar_spesifikasyonla_ayni(self):
         r = DEFAULT_RULES
         self.assertEqual((r.shift_hours, r.max_weekly_shifts, r.monthly_capacity), (6, 3, 72))
-        self.assertEqual((r.arefe_exit_hours, r.bayram_worked_hours, r.bayram_exit_hours), (10, 14, 6))
+        self.assertEqual((r.arefe_worked_hours, r.bayram_worked_hours, r.bayram_exit_hours), (10, 14, 6))
 
     def test_eksik_veya_bozuk_deger_varsayilana_duser(self):
         r = rules_from_dict({"monthly_capacity": "80", "max_weekly_shifts": "abc"})
@@ -59,7 +59,8 @@ class SettingsTests(unittest.TestCase):
         self.assertIn("AYLIK_KAPASITE", codes(evaluate(p, ctx.ships[1], day(8), ctx)))
 
     def test_ozel_saatler(self):
-        r = Rules(bayram_worked_hours=16, bayram_exit_hours=8, arefe_exit_hours=12)
+        r = Rules(bayram_worked_hours=16, bayram_exit_hours=8, arefe_worked_hours=12)
+        self.assertEqual(day_hours("arefe", True, False, r), (0, 12))
         self.assertEqual(day_hours(DAY_BAYRAM, True, False, r), (0, 16))
         self.assertEqual(day_hours(DAY_BAYRAM, False, True, r), (0, 8))
 
