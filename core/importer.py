@@ -1,6 +1,7 @@
 """Excel'den toplu personel yükleme: satırları doğrular, hataları satır numarasıyla raporlar."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from .constants import (ROLE_OILER, ROLES, STATUS_FIXED, STATUS_GROUP, STATUS_RELIEF, STATUS_YARD_DAY,
@@ -111,4 +112,48 @@ def parse_rows(rows: list, ships_by_name: dict, existing_names) -> ImportResult:
             continue
         seen.add(item.data["full_name"])
         res.valid.append(item)
+    return res
+
+
+# ---------------- Gemi toplu yükleme ----------------
+SHIP_HEADERS = ["Gemi Adı", "Makine Tipi"]
+
+
+def ship_key(text) -> str:
+    """Gemi ve makine adlarını eşleştirmek için anahtar (Türkçe büyük/küçük harf duyarsız)."""
+    return upper_tr(str(text or "")).replace("İ", "I")
+
+
+@dataclass
+class ShipItem:
+    name: str
+    machines: list
+    line: int
+
+
+@dataclass
+class ShipImportResult:
+    items: list = field(default_factory=list)
+    errors: list = field(default_factory=list)
+
+
+def parse_ship_rows(rows: list) -> ShipImportResult:
+    """rows: services.imports.read_ship_xlsx çıktısı. Aynı gemi birden çok satırda olabilir; makineleri birleşir."""
+    res = ShipImportResult()
+    by_key: dict = {}
+    for i, row in enumerate(rows, start=2):  # 1. satır başlık
+        name = upper_tr(str(row.get("Gemi Adı") or ""))
+        if not name:
+            res.errors.append(f"Satır {i}: Gemi adı boş.")
+            continue
+        machines = [upper_tr(m) for m in re.split(r"[,;]", str(row.get("Makine Tipi") or "")) if m.strip()]
+        key = ship_key(name)
+        if key not in by_key:
+            by_key[key] = ShipItem(name, [], i)
+            res.items.append(by_key[key])
+        for m in machines:
+            if m not in by_key[key].machines:
+                by_key[key].machines.append(m)
+    if not res.items and not res.errors:
+        res.errors.append("Dosyada gemi satırı bulunamadı.")
     return res
