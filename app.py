@@ -34,4 +34,8 @@ navigation = st.navigation({
         st.Page("pages/7_yedek_hatalar.py", title="Yedek ve hatalar", icon=":material/backup:"),
     ],
 })
+from core.version import APP_VERSION, RELEASE_DATE  # noqa: E402
+
+with st.sidebar:
+    st.caption(f"Sürüm {APP_VERSION} ({RELEASE_DATE})")
 navigation.run()
