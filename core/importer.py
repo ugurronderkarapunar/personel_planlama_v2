@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .constants import (ROLE_OILER, ROLES, STATUS_FIXED, STATUS_RELIEF, STATUS_YARD_DAY,
+from .constants import (ROLE_OILER, ROLES, STATUS_FIXED, STATUS_GROUP, STATUS_RELIEF, STATUS_YARD_DAY,
                         STATUS_YARD_WATCH, STATUSES, WEEKDAYS)
 from .errors import ValidationError
 from .validators import (upper_tr, validate_name, validate_shift_days, validate_weekly_off,
@@ -63,6 +63,8 @@ def _parse_one(row: dict, ships: dict) -> ImportItem:
     name = validate_name(row.get("Ad Soyad", ""))
     role = _choice(row.get("Rol", ""), ROLES, "Rol")
     status = _choice(row.get("Durum") or STATUS_FIXED, STATUSES, "Durum")
+    if status == STATUS_GROUP:
+        raise ValidationError("Grupçu personel Excel'den eklenemez; Personel formunda gün-gemi planını girin.")
     if role != ROLE_OILER and status != STATUS_FIXED:
         raise ValidationError("Çarkçı ve kaptan için durum 'Sabit' olmalıdır.")
     ship_id = yard_ship = None
