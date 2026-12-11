@@ -4,6 +4,7 @@ from datetime import date
 import streamlit as st
 
 from core.errors import ValidationError
+from core.version import APP_VERSION, RELEASE_DATE
 from core.settings import DEFAULT_RULES, RULE_META, Rules, rules_to_dict, validate_rules
 from services.context_builder import holidays_file_entries, load_rules
 from ui.common import fetch, flash, fmt_date, get_repo, guarded, show_flash
@@ -98,6 +99,7 @@ with tab_cal:
 # ---------------- Sistem kontrolü ----------------
 with tab_sys:
     st.caption("Kurulum sorunlarında ilk bakılacak yer.")
+    st.write(f"Uygulama sürümü: **{APP_VERSION}** ({RELEASE_DATE}). Geri dönüş için SURUMLEME.md dosyasına bakın.")
     ALL = list(repo.TABLES) + ["error_logs"] + list(repo.NEW_TABLES)
     missing = []
     for t in ALL:
@@ -113,6 +115,17 @@ with tab_sys:
             st.warning("Yeni özellik tabloları eksik: `supabase/migration_v2.sql` dosyasını çalıştırın.")
     else:
         st.success("Tüm tablolar mevcut.")
+
+    st.subheader("Özellik uyumluluğu")
+    features = [
+        ("Ayarlanabilir kurallar, bayram takvimi, izin hakkı, geçmiş",
+         all(repo.table_exists(t) for t in ("settings", "holidays", "leave_balances", "audit_log")), "migration_v2.sql"),
+        ("Gemi başına gereken yağcı", repo.column_exists("ships", "required_oilers"), "migration_v3.sql"),
+        ("Silinen personeli geri getirme", repo.column_exists("personnel", "deleted_at"), "migration_v3.sql"),
+        ("Sapma raporu", repo.table_exists("suggestion_log"), "migration_v3.sql"),
+    ]
+    for label, ok, mig in features:
+        st.write(("✅ " if ok else "⚠️ ") + label + ("" if ok else f" (devre dışı: supabase/{mig} çalıştırılmalı)"))
 
     st.subheader("Yazma testi")
     st.caption("Anahtarın yazma yetkisi var mı? `row-level security` hatası alıyorsanız anahtar "
