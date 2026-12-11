@@ -122,6 +122,7 @@ with tab_sys:
          all(repo.table_exists(t) for t in ("settings", "holidays", "leave_balances", "audit_log")), "migration_v2.sql"),
         ("Gemi başına gereken yağcı", repo.column_exists("ships", "required_oilers"), "migration_v3.sql"),
         ("Silinen personeli geri getirme", repo.column_exists("personnel", "deleted_at"), "migration_v3.sql"),
+        ("Grupçu gün-gemi eşleşmesi", repo.column_exists("personnel", "weekday_ships"), "migration_v4.sql"),
         ("Sapma raporu", repo.table_exists("suggestion_log"), "migration_v3.sql"),
     ]
     for label, ok, mig in features:
