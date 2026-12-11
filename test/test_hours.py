@@ -9,8 +9,11 @@ from tests.helpers import make_ctx, person
 
 
 class DayHoursTests(unittest.TestCase):
-    def test_kabul_ornegi_arefe_cikis_10(self):
-        self.assertEqual(day_hours(DAY_AREFE, worked=False, exit_day=True), (0, 10))
+    def test_arefe_calisilirsa_10(self):
+        self.assertEqual(day_hours(DAY_AREFE, worked=True, exit_day=False), (0, 10))
+
+    def test_arefe_cikisi_saat_yazmaz(self):
+        self.assertEqual(day_hours(DAY_AREFE, worked=False, exit_day=True), (0, 0))
 
     def test_kabul_ornegi_bayram_calisti_14(self):
         self.assertEqual(day_hours(DAY_BAYRAM, worked=True, exit_day=False), (0, 14))
@@ -57,7 +60,7 @@ class MonthSummaryTests(unittest.TestCase):
             Assignment(1, 1, date(2026, 6, 2)),    # Salı bayram çalıştı -> 14 bayram
         ])
         s = month_summary(self.p, 2026, 6, ctx)
-        self.assertEqual(s["holiday_hours"], 10 + 14 + 6)  # arefe çıkış + bayram + bayram çıkış
+        self.assertEqual(s["holiday_hours"], 14 + 6)  # arefe çıkışı 0 + bayram 14 + bayram çıkış 6
         self.assertEqual(s["normal_hours"], 0)             # Mayıs'taki 6 saat Mayıs'a ait
         self.assertEqual(s["shift_count"], 1)
 
