@@ -17,7 +17,9 @@ def to_person(r: dict) -> Person:
     return Person(id=r["id"], name=r["full_name"], role=r["role"], status=r["status"],
                   shift_days=tuple(r.get("shift_days") or ()), weekly_off=r.get("weekly_off"),
                   ship_id=r.get("ship_id"), yard_days=tuple(r.get("yard_days") or ()),
-                  yard_ship_id=r.get("yard_ship_id"), active=r.get("active", True))
+                  yard_ship_id=r.get("yard_ship_id"), active=r.get("active", True),
+                  weekday_ships=tuple((int(x["weekday"]), int(x["ship_id"]))
+                                      for x in (r.get("weekday_ships") or []) if x.get("ship_id") is not None))
 
 
 def load_rules(repo) -> Rules:
