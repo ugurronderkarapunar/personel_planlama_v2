@@ -11,7 +11,7 @@ class Rules:
     shift_hours: int = 6            # normal vardiya saati
     max_weekly_shifts: int = 3      # haftalık en fazla vardiya
     monthly_capacity: int = 72      # aylık normal saat kapasitesi
-    arefe_exit_hours: int = 10      # arefe günü vardiya çıkışı
+    arefe_worked_hours: int = 10    # arefe günü çalışma (6 + 4)
     bayram_worked_hours: int = 14   # bayram günü çalışma
     bayram_exit_hours: int = 6      # bayram günü vardiya çıkışı
     suggestion_limit: int = 4       # öneri sayfasında en fazla aday
@@ -28,7 +28,7 @@ RULE_META = {
     "shift_hours": ("Normal vardiya saati", 1, 24, "Bir vardiyanın süresi"),
     "max_weekly_shifts": ("Haftalık en fazla vardiya", 1, 7, "Bu sayıya ulaşan kişi o hafta önerilmez"),
     "monthly_capacity": ("Aylık normal kapasite (saat)", 1, 400, "Bayram/arefe saatleri buna sayılmaz"),
-    "arefe_exit_hours": ("Arefe günü vardiya çıkışı (saat)", 0, 48, "6 + 4"),
+    "arefe_worked_hours": ("Arefe günü çalışma (saat)", 0, 48, "6 + 4; arefe günü çıkışı saat yazmaz"),
     "bayram_worked_hours": ("Bayram günü çalışma (saat)", 0, 48, "6 + 8"),
     "bayram_exit_hours": ("Bayram günü vardiya çıkışı (saat)", 0, 48, ""),
     "suggestion_limit": ("Öneri sayısı (en fazla aday)", 1, 10, ""),
