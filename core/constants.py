@@ -6,10 +6,12 @@ ROLE_CAPTAIN = "Kaptan"
 ROLES = (ROLE_OILER, ROLE_ENGINEER, ROLE_CAPTAIN)
 
 STATUS_FIXED = "Sabit"
+STATUS_GROUP = "Grupçu"           # gün-gemi planlı sabit personel (vardiya günleri ayrı gemilerde)
 STATUS_RELIEF = "İzinci"
 STATUS_YARD_DAY = "Tersane 8-5"
 STATUS_YARD_WATCH = "Tersane Nöbet"
-STATUSES = (STATUS_FIXED, STATUS_RELIEF, STATUS_YARD_DAY, STATUS_YARD_WATCH)
+STATUSES = (STATUS_FIXED, STATUS_GROUP, STATUS_RELIEF, STATUS_YARD_DAY, STATUS_YARD_WATCH)
+FIXED_LIKE = (STATUS_FIXED, STATUS_GROUP)   # vardiya günleri olan, düzenli çalışan durumlar
 
 LEAVE_TYPES = ("Yıllık", "Mazeret", "Babalık", "Ücretsiz", "Rapor")
 
