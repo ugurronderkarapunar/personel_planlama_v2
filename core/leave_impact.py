@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import date
 
+from .constants import FIXED_LIKE
 from .constants import STATUS_FIXED, STATUS_YARD_WATCH
 from .models import Assignment, Context, Leave
 from .multiday import plan_days
@@ -25,7 +26,7 @@ class DayImpact:
 
 def ship_on_day(p, d: date, ctx: Context):
     """Kişinin d gününde düzenli olarak çalışacağı gemi (grupçu ise o günün gemisi); yoksa None."""
-    if p.status == STATUS_FIXED:
+    if p.status in FIXED_LIKE:
         return p.ship_for_weekday(d.weekday()) if d in fixed_shift_dates(p, d, d, ctx) else None
     if p.status == STATUS_YARD_WATCH:
         return p.yard_ship_id if d in fixed_shift_dates(p, d, d, ctx) else None
