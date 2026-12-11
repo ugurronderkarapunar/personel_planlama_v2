@@ -9,6 +9,7 @@ from datetime import date, timedelta
 from typing import Optional
 
 from .constants import (
+    DAY_AREFE,
     DAY_BAYRAM, ROLE_CAPTAIN, ROLE_ENGINEER, ROLE_OILER, STATUS_FIXED, STATUS_YARD_DAY, WEEKDAYS,
 )
 from .hours import month_summary
@@ -83,9 +84,7 @@ def rule_not_exit_day(worked: set, d: date) -> Optional[Reason]:
 
 def relation_strength(p: Person, ship: Ship, ctx: Context) -> int:
     """2 = bu gemide çalışmış, 1 = aynı makine tipini kullanan gemide çalışmış, 0 = ilişki yok."""
-    past = set(ctx.history.get(p.id, set()))
-    if p.ship_id is not None:
-        past.add(p.ship_id)
+    past = set(ctx.history.get(p.id, set())) | p.all_ship_ids()
     if ship.id in past:
         return 2
     target = ctx.ship_machines.get(ship.id, set())
@@ -102,7 +101,7 @@ def rule_experience(p: Person, ship: Ship, ctx: Context) -> Optional[Reason]:
 
 def ship_evaluators(ship: Ship, ctx: Context) -> list:
     return [p for p in ctx.people.values()
-            if p.ship_id == ship.id and p.role in (ROLE_ENGINEER, ROLE_CAPTAIN) and p.active]
+            if ship.id in p.all_ship_ids() and p.role in (ROLE_ENGINEER, ROLE_CAPTAIN) and p.active]
 
 
 def veto_split(oiler_id: int, ship: Ship, ctx: Context) -> tuple:
@@ -135,8 +134,8 @@ def rule_weekly_limit(worked: set, d: date, limit: int = DEFAULT_RULES.max_weekl
 
 
 def rule_monthly_capacity(p: Person, d: date, ctx: Context) -> Optional[Reason]:
-    """Bayram günü saatleri kapasiteye sayılmaz; arefe günü çalışma 6 saat normaldir."""
-    added = 0 if ctx.calendar.day_type(d) == DAY_BAYRAM else ctx.rules.shift_hours
+    """Bayram ve arefe günü saatleri kapasiteye sayılmaz (ayrı kalem)."""
+    added = 0 if ctx.calendar.day_type(d) in (DAY_BAYRAM, DAY_AREFE) else ctx.rules.shift_hours
     summary = month_summary(p, d.year, d.month, ctx)
     if summary["normal_hours"] + added > ctx.rules.monthly_capacity:
         return Reason("AYLIK_KAPASITE",
