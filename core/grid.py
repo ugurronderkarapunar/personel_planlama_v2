@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Optional
 
+from .constants import FIXED_LIKE
 from .constants import STATUS_FIXED, STATUS_YARD_DAY, STATUS_YARD_WATCH
 from .models import Context, Person
 from .schedule import fixed_shift_dates, is_on_leave, worked_dates
@@ -50,7 +51,7 @@ def person_cells(p: Person, days: list, ctx: Context) -> list:
             cells.append(Cell("exit"))
         elif p.weekly_off is not None and d.weekday() == p.weekly_off:
             cells.append(Cell("off"))
-        elif p.status == STATUS_FIXED:
+        elif p.status in FIXED_LIKE:
             cells.append(Cell("rest"))
         else:
             cells.append(Cell("free"))
