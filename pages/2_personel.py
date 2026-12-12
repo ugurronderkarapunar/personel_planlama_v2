@@ -1,5 +1,4 @@
 """Personel ekleme, düzeltme ve silme."""
-import pandas as pd
 import streamlit as st
 
 from core.constants import (ROLE_OILER, ROLES, STATUS_FIXED, STATUS_RELIEF, STATUS_YARD_DAY,
@@ -11,6 +10,8 @@ from core.importer import parse_rows
 from services.imports import read_xlsx, template_xlsx
 from ui.render import records
 
+from ui.auth_ui import require_admin  # noqa: E402
+require_admin()
 repo = get_repo()
 show_flash()
 st.title("Personel")
