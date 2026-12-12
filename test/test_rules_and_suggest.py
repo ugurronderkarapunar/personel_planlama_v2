@@ -1,10 +1,9 @@
 import unittest
-from datetime import date, timedelta
 
-from core.models import Assignment, Leave, Opinion, Ship
-from core.rules import evaluate, relation_strength, veto_split
-from core.suggest import oiler_score, suggest
-from tests.helpers import day, make_ctx, person
+from core.models import Assignment, Leave, Opinion
+from core.rules import evaluate, relation_strength
+from core.suggest import score_for, suggest
+from tests.helpers import day, make_ctx, person, uniform
 
 SHIP_A = 1
 
@@ -88,18 +87,17 @@ class RuleTests(unittest.TestCase):
         ctx.history[10] = {2}
         self.assertEqual(relation_strength(ctx.people[10], ctx.ships[1], ctx), 0)
 
-    def test_veto_karar_verici_yoksa_ikisi_de_engeller(self):
-        ctx = base(opinions=[Opinion(30, 10, None, True)])
-        self.assertIn("VETO", codes(self.ev(ctx)))
+    def test_veto_edilen_onerilmez_ve_neden_yazilir(self):
+        # Veto pörtföy sahibinin kararıdır: kalıcı değildir, öneri motorunda engeller ve neden yazar
+        ctx = base(vetoed_ids={10})
+        res = suggest(1, day(2), ctx)
+        self.assertNotIn(10, [c.person_id for c in res.candidates])
+        self.assertTrue(any(name == ctx.people[10].name and "veto" in reason.lower()
+                            for name, reason in res.notes))
 
-    def test_veto_karar_verici_kaptan(self):
-        ships = [Ship(1, "GEMİ A", decision_maker="Kaptan"), Ship(2, "GEMİ B")]
-        ctx = base(ships=ships, opinions=[Opinion(20, 10, 3, True)])  # çarkçı veto, karar verici kaptan
-        ev = self.ev(ctx)
-        self.assertNotIn("VETO", codes(ev))
-        self.assertTrue(ev.warnings)
-        ctx2 = base(ships=ships, opinions=[Opinion(30, 10, None, True)])
-        self.assertIn("VETO", codes(self.ev(ctx2)))
+    def test_veto_kaldirilinca_yeniden_onerilir(self):
+        ctx = base(vetoed_ids=set())
+        self.assertIn(10, [c.person_id for c in suggest(1, day(2), ctx).candidates])
 
     def test_haftalik_3_vardiya_siniri(self):
         ctx = base(assignments=[Assignment(10, 2, day(0)), Assignment(10, 2, day(4)), Assignment(10, 2, day(5))])
@@ -128,7 +126,7 @@ class SuggestTests(unittest.TestCase):
         ppl = self.world(6)
         ctx = make_ctx(ppl + [person(20, "ÇARKÇI ALİ", role="Çarkçı", status="Sabit", ship_id=1, shift_days=(0,))],
                        history={p.id: {1} for p in ppl},
-                       opinions=[Opinion(20, 100 + i, score) for i, score in enumerate([2, 5, 4, 3, 1, 5])])
+                       person_scores={100 + i: uniform(score) for i, score in enumerate([2, 5, 4, 3, 1, 5])})
         res = suggest(1, day(2), ctx)
         self.assertEqual(len(res.candidates), 4)
         self.assertEqual([c.score for c in res.candidates], [5, 5, 4, 3])
@@ -145,23 +143,23 @@ class SuggestTests(unittest.TestCase):
         c2 = Candidate(2, "B", 4.0, True, 2)
         self.assertEqual(sorted([c1, c2], key=sort_key)[0].person_id, 2)
 
-    def test_puansiz_puanlilardan_sonra(self):
+    def test_puansiz_puanlilardan_sonra_ve_dusuk_puan_onerilmez(self):
         ppl = self.world(2)
         ctx = make_ctx(ppl + [person(20, "ÇARKÇI ALİ", role="Çarkçı", status="Sabit", ship_id=1, shift_days=(0,))],
-                       history={p.id: {1} for p in ppl}, opinions=[Opinion(20, 101, 1)])
+                       history={p.id: {1} for p in ppl}, person_scores={101: uniform(1)})
         res = suggest(1, day(2), ctx)
-        self.assertEqual([c.person_id for c in res.candidates], [101, 100])  # puan 1 > puansız
+        self.assertEqual([c.person_id for c in res.candidates], [100])  # puan 1 (<3) önerilmez, puansız önerilir
+        self.assertTrue(any(name == ppl[1].name and "3" in reason for name, reason in res.notes))
 
-    def test_ortalama_ve_tek_puan(self):
+    def test_yonetici_puani_ve_puansiz(self):
+        # Puan yağcı yöneticisinden (Tevfik) gelir; çarkçı/kaptan görüşleri puan değildir
         ctx = make_ctx([person(10, "YAĞCI A"),
                         person(20, "ÇARKÇI ALİ", role="Çarkçı", status="Sabit", ship_id=1),
                         person(30, "KAPTAN VELİ", role="Kaptan", status="Sabit", ship_id=1)],
                        opinions=[Opinion(20, 10, 4), Opinion(30, 10, 5)])
-        self.assertEqual(oiler_score(10, 1, ctx), 4.5)
-        ctx.opinions = [Opinion(30, 10, 2)]
-        self.assertEqual(oiler_score(10, 1, ctx), 2)
-        ctx.opinions = []
-        self.assertIsNone(oiler_score(10, 1, ctx))
+        self.assertIsNone(score_for(ctx.people[10], ctx))
+        ctx.person_scores = {10: uniform(2)}
+        self.assertEqual(score_for(ctx.people[10], ctx), 2)
 
     def test_dortten_az_aday(self):
         ppl = self.world(2)
