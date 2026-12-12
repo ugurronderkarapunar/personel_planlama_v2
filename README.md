@@ -1,4 +1,4 @@
-[README.md](https://github.com/user-attachments/files/36219922/README.md)
+[README.md](https://github.com/user-attachments/files/36258360/README.md)
 # Personel Planlama
 
 Gemi personeli için vardiya önerisi ve saat hesabı uygulaması. Streamlit (arayüz) + Supabase (veri).
@@ -49,6 +49,7 @@ config/holidays.json   bayram ve arefe takvimi (her yıl güncelleyin)
 supabase/schema.sql    tüm tabloları oluşturur (yeni kurulum)
 supabase/migration_v2.sql  sürüm 2 tabloları (v1'den güncelleyenler için)
 supabase/migration_v3.sql  sürüm 3 eki: gemi başına gereken yağcı, silinenleri geri getirme, sapma günlüğü
+supabase/migration_v4.sql  sürüm 3.2 eki: grupçu personel (gün-gemi planı)
 tests/                 birim testleri
 logs/                  yerel hata logu (errors.log)
 ```
@@ -65,6 +66,7 @@ dosyasını SQL Editor'de çalıştırın (settings, holidays, leave_balances, a
 Çalıştırmadan da uygulama açılır (varsayılan kurallarla); yeni sayfalar tablo eksikliğini açıkça söyler.
 **Sürüm 3'e geçerken** ayrıca `supabase/migration_v3.sql` dosyasını çalıştırın (gemi başına gereken yağcı, silinen personeli
 geri getirme ve Sapma raporu için). Çalıştırmazsanız bu üç özellik devre dışı kalır, gerisi çalışır; silme işlemi eskisi gibi
+**Grupçu personel için** `supabase/migration_v4.sql` dosyasını da çalıştırın (`schema.sql` yeni kurulumda bunu zaten içerir).
 kalıcı olur ve arayüz bunu açıkça söyler.
 Kontrol için **Ayarlar > Sistem kontrolü** sayfasına bakın.
 
