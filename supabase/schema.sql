@@ -155,3 +155,6 @@ create table if not exists suggestion_log (
   reason text not null default ''
 );
 alter table suggestion_log enable row level security;
+
+-- Sürüm 3.2 eki: grupçu personel için gün-gemi eşleşmesi (migration_v4.sql ile aynı)
+alter table personnel add column if not exists weekday_ships jsonb not null default '[]'::jsonb;
