@@ -3,14 +3,12 @@ from datetime import date, timedelta
 
 import streamlit as st
 
-from core.constants import LEAVE_TYPES, ROLE_OILER
-from core.errors import ValidationError
+from core.constants import LEAVE_TYPES
 from core.leave_balance import annual_days_used, remaining
-from core.leave_impact import leave_impact
+from core.leave_impact import leave_impact, impact_messages
 from core.schedule import iter_days
 from core.validators import leave_day_count, validate_leave
-from services.context_builder import load_rules
-from ui.common import fetch, flash, fmt_date, get_calendar, get_repo, guarded, load_ctx, show_flash
+from ui.common import fetch, flash, get_calendar, get_repo, guarded, load_ctx, show_flash
 from ui.render import records
 
 repo = get_repo()
@@ -46,14 +44,8 @@ with tab_leave:
         with guarded():
             impact = leave_impact(pid, start, end, load_ctx())
         if impact:
-            lack = [i for i in impact if i.shortfall > 0]
-            days_txt = ", ".join(f"{i.day:%d.%m}" for i in lack)
-            if lack:
-                st.warning(f"Bu izin {impact[0].ship_name} gemisinde {len(impact)} günde eksik yaratıyor. "
-                           f"{len(lack)} gün için uygun aday bulunamıyor: {days_txt}")
-            else:
-                st.info(f"Bu izin {impact[0].ship_name} gemisinde {len(impact)} günde eksik yaratıyor; "
-                        "hepsi için uygun aday var.")
+            for level, text in impact_messages(impact):   # her gemi için ayrı uyarı
+                (st.warning if level == "warning" else st.info)(text)
         else:
             st.caption("Bu izin vardiya eksikliği yaratmıyor.")
         if st.button("İzni kaydet", type="primary"):
