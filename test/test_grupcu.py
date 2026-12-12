@@ -60,3 +60,18 @@ class GrupcuStatusTests(unittest.TestCase):
         ctx = Context(people={1: p}, ships={}, calendar=HolidayCalendar())
         self.assertEqual(fixed_shift_dates(p, date(2026, 12, 7), date(2026, 12, 11), ctx),
                          {date(2026, 12, 7), date(2026, 12, 11)})
+
+
+class ServesShipTests(unittest.TestCase):
+    def test_ana_ve_grupcu_gemileri_kapsar(self):
+        p = Person(id=1, name="ALİ", role="Yağcı", status=STATUS_GROUP, shift_days=(0, 4), ship_id=1,
+                   weekday_ships=((4, 2),))
+        self.assertTrue(p.serves_ship(1))
+        self.assertTrue(p.serves_ship(2))
+        self.assertFalse(p.serves_ship(3))
+
+    def test_grupcu_olmayan_ana_gemi(self):
+        q = Person(id=2, name="VELİ", role="Yağcı", status=STATUS_FIXED, shift_days=(1,), ship_id=3)
+        self.assertTrue(q.serves_ship(3))
+        self.assertFalse(q.serves_ship(1))
+        self.assertFalse(Person(id=3, name="X", role="Yağcı", status="İzinci").serves_ship(1))
