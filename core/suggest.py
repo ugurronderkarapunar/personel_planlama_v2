@@ -1,4 +1,7 @@
-"""Öneri algoritması: uygun adayları puana göre sıralar, en fazla 4 aday döndürür."""
+"""Öneri algoritması: uygun adayları puana göre sıralar, en iyi `limit` adayı döndürür.
+
+Her uygun olmayan ya da listelenmeyen kişi için neden `notes` içinde yazılır.
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -8,19 +11,26 @@ from typing import Optional
 from .constants import STATUS_RELIEF
 from .hours import month_summary
 from .models import Context
-from .rules import Evaluation, evaluate, relation_strength, ship_evaluators
+from .rules import Evaluation, evaluate, relation_strength
+from .scoring import decide, overall_score
 
 
-def oiler_score(oiler_id: int, ship_id: int, ctx: Context) -> Optional[float]:
-    """Geminin çarkçı ve kaptanının verdiği puanların ortalaması.
+def score_for(p, ctx: Context) -> Optional[float]:
+    """Kişinin pörtföy sahibinin girdiği kriterlerden ortalama puanı (puansızsa None)."""
+    return overall_score(p.role, ctx.person_scores.get(p.id, {}))
 
-    Yalnızca biri puan verdiyse o puan; hiç puan yoksa None (puansız).
-    """
-    ship = ctx.ships[ship_id]
-    ids = {p.id for p in ship_evaluators(ship, ctx)}
-    scores = [o.score for o in ctx.opinions
-              if o.oiler_id == oiler_id and o.evaluator_id in ids and o.score is not None]
-    return sum(scores) / len(scores) if scores else None
+
+def flag_warnings(person_id: int, ctx: Context) -> list:
+    """Kişinin aktif sorun uyarılarının metinleri (bilgi amaçlı; adayı elemez)."""
+    out = []
+    for f in ctx.person_flags:
+        if f.person_id != person_id or not f.active:
+            continue
+        against = ctx.people.get(f.against_person_id) if f.against_person_id is not None else None
+        target = f" ({against.name})" if against else ""
+        note = f" — {f.note}" if f.note else ""
+        out.append(f"Sorun uyarısı{target}: {f.flagger_user} tarafından bildirildi{note}")
+    return out
 
 
 @dataclass
@@ -44,9 +54,10 @@ class Candidate:
 
 @dataclass
 class SuggestionResult:
-    candidates: list
-    rejected: list  # elenenlerin Evaluation listesi (neden bilgisi için)
-    fair: bool = False  # adil dağılım sıralaması kullanıldı mı
+    candidates: list                                   # en iyi `limit` aday
+    rejected: list = field(default_factory=list)       # kurallarca elenenlerin Evaluation listesi
+    notes: list = field(default_factory=list)          # [(ad, neden)] önerilmeyenler ve nedenleri
+    fair: bool = False                                 # adil dağılım sıralaması kullanıldı mı
 
     @property
     def empty(self) -> bool:
@@ -69,22 +80,30 @@ def suggest(ship_id: int, d: date, ctx: Context, exclude_ids=(), limit: Optional
     limit = limit or ctx.rules.suggestion_limit
     fair = (ctx.rules.fair_distribution == 1) if fair is None else fair
     ship = ctx.ships[ship_id]
-    candidates, rejected = [], []
+    candidates, rejected, notes = [], [], []
     for p in ctx.people.values():
         if p.id in exclude_ids:
             continue
         ev: Evaluation = evaluate(p, ship, d, ctx)
-        if ev.eligible:
-            candidates.append(Candidate(
-                person_id=p.id, name=p.name, score=oiler_score(p.id, ship_id, ctx),
-                is_relief=p.status == STATUS_RELIEF, relation=relation_strength(p, ship, ctx),
-                warnings=ev.warnings,
-                month_hours=month_summary(p, d.year, d.month, ctx)["normal_hours"]))
-        elif ev.reasons and ev.reasons[0].code not in ("ROL", "PASIF"):
-            rejected.append(ev)
+        if not ev.eligible:
+            if ev.reasons and ev.reasons[0].code not in ("ROL", "PASIF"):
+                rejected.append(ev)
+            continue
+        blocked, reason, score = decide(p.role, ctx.person_scores.get(p.id, {}), p.id in ctx.vetoed_ids)
+        if blocked:
+            notes.append((p.name, reason))
+            continue
+        candidates.append(Candidate(
+            person_id=p.id, name=p.name, score=score, is_relief=p.status == STATUS_RELIEF,
+            relation=relation_strength(p, ship, ctx), warnings=ev.warnings + flag_warnings(p.id, ctx),
+            month_hours=month_summary(p, d.year, d.month, ctx)["normal_hours"]))
     if fair:
         min_score = ctx.rules.fair_min_score
         candidates.sort(key=lambda c: fair_sort_key(c, min_score))
     else:
         candidates.sort(key=sort_key)
-    return SuggestionResult(candidates=candidates[:limit], rejected=rejected, fair=fair)
+    chosen, rest = candidates[:limit], candidates[limit:]
+    for c in rest:
+        shown = f"{c.score:.2f}" if c.score is not None else "yok"
+        notes.append((c.name, f"En uygun {limit} aday arasında değil (puan: {shown})"))
+    return SuggestionResult(candidates=chosen, rejected=rejected, notes=notes, fair=fair)
