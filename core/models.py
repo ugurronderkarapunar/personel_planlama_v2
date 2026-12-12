@@ -30,6 +30,10 @@ class Person:
                 return sid
         return self.ship_id
 
+    def serves_ship(self, ship_id: int) -> bool:
+        """Kişi bu gemiye ana gemisi veya grupçu gün-gemisi olarak bağlı mı? (küme kurmadan, hızlı)"""
+        return self.ship_id == ship_id or any(sid == ship_id for _, sid in self.weekday_ships)
+
     def all_ship_ids(self) -> set:
         """Ana gemi ve grupçu gün gemileri (ilişki ve değerlendirme için)."""
         return {self.ship_id, *(sid for _, sid in self.weekday_ships)} - {None}
