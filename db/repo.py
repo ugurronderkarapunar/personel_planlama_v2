@@ -252,6 +252,44 @@ class Repo:
     def opinions(self):
         return self._select("opinions")
 
+    # ---------- yönetici puanları ve sorun uyarıları ----------
+    def manager_scores(self):
+        return self._select("manager_scores")
+
+    def set_manager_scores(self, person_id, evaluator_username: str, criteria: dict) -> None:
+        """Kişinin kriter puanlarını yazar (kişi başına tek kayıt; yeniden girilince güncellenir)."""
+        from core.scoring import ORDER, validate_criteria
+        validate_criteria(criteria)
+        row = {"person_id": person_id, "evaluator_username": evaluator_username}
+        row.update({k: criteria.get(k) for k in ORDER})
+        self._upsert("manager_scores", row, "person_id")
+        self.audit("Puan", f"Kişi {person_id} ({evaluator_username})")
+
+    def vetoes(self):
+        return self._select("vetoes")
+
+    def set_veto(self, person_id, by_username: str, vetoed: bool) -> None:
+        """Veto koyar veya kaldırır. Veto kalıcı değildir; pörtföy sahibi istediği zaman değiştirir."""
+        if vetoed:
+            self._upsert("vetoes", {"person_id": person_id, "by_username": by_username, "active": True}, "person_id")
+        else:
+            self._delete("vetoes", person_id=person_id)
+        self.audit("Veto", f"Kişi {person_id}: {'koyuldu' if vetoed else 'kaldırıldı'} ({by_username})")
+
+    def person_flags(self):
+        return self._select("person_flags", order="id")
+
+    def add_person_flag(self, person_id, against_person_id, flagger_username: str, note: str = "") -> dict:
+        row = {"person_id": person_id, "against_person_id": against_person_id,
+               "flagger_username": flagger_username, "note": note.strip(), "active": True}
+        out = self._insert("person_flags", row)
+        self.audit("Sorun uyarısı", f"Kişi {person_id} ({flagger_username})")
+        return out
+
+    def resolve_person_flag(self, id_) -> None:
+        self._update("person_flags", id_, {"active": False})
+        self.audit("Sorun uyarısı", f"Kapatıldı: {id_}")
+
     def save_opinion(self, evaluator_id, oiler_id, score, veto, reason):
         row = {"evaluator_id": evaluator_id, "oiler_id": oiler_id, "score": score,
                "veto": veto, "reason": reason.strip()}
@@ -363,6 +401,24 @@ class Repo:
     OPTIONAL_TABLES = ("settings", "holidays", "leave_balances", "audit_log", "suggestion_log")
 
     @_wrap("ERR-PLN-011")
+    # ---------- kullanıcılar (giriş ve yetki) ----------
+    def users(self):
+        return self._select("users", order="username")
+
+    def user_by_username(self, username: str):
+        name = (username or "").strip().lower()
+        return next((u for u in self.users() if u["username"] == name), None)
+
+    def add_user(self, row: dict):
+        row = dict(row, username=row["username"].strip().lower())
+        out = self._insert("users", row)
+        self.audit("Kullanıcı", f"Eklendi: {row['username']}")
+        return out
+
+    def update_user(self, id_, row: dict) -> None:
+        self._update("users", id_, row)
+        self.audit("Kullanıcı", f"Güncellendi: id {id_}")
+
     def restore_rows(self, table: str, rows: list) -> int:
         """Yedekten gelen satırları ekler (yalnızca geri yükleme için). Mevcut satırlara dokunmaz."""
         for row in rows:
