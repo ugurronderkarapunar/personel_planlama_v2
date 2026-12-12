@@ -1,4 +1,4 @@
-[README.md](https://github.com/user-attachments/files/36258360/README.md)
+[README.md](https://github.com/user-attachments/files/36263598/README.md)
 # Personel Planlama
 
 Gemi personeli için vardiya önerisi ve saat hesabı uygulaması. Streamlit (arayüz) + Supabase (veri).
@@ -50,6 +50,8 @@ supabase/schema.sql    tüm tabloları oluşturur (yeni kurulum)
 supabase/migration_v2.sql  sürüm 2 tabloları (v1'den güncelleyenler için)
 supabase/migration_v3.sql  sürüm 3 eki: gemi başına gereken yağcı, silinenleri geri getirme, sapma günlüğü
 supabase/migration_v4.sql  sürüm 3.2 eki: grupçu personel (gün-gemi planı)
+supabase/migration_v5.sql  sürüm 3.4 eki: kullanıcılar ve giriş (yeni kurulumda schema.sql bunu içerir)
+supabase/migration_v6.sql  sürüm 3.5 eki: yönetici puanları, sorun uyarıları; ESKİ ÇARKÇI/KAPTAN GÖRÜŞLERİNİ SİLER (önce yedek alın)
 tests/                 birim testleri
 logs/                  yerel hata logu (errors.log)
 ```
