@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from .constants import FIXED_LIKE
-from .constants import STATUS_FIXED, STATUS_YARD_WATCH
+from .constants import STATUS_YARD_WATCH
 from .models import Assignment, Context, Leave
 from .multiday import plan_days
 from .overview import day_overview
@@ -64,3 +64,19 @@ def leave_impact(person_id: int, start: date, end: date, ctx: Context) -> list:
         ctx2 = replace(ctx2, assignments=list(ctx2.assignments) + [
             Assignment(c.person_id, sid, pl.day) for pl in plans for c in pl.picks])
     return sorted(results, key=lambda r: r.day)
+
+
+def impact_messages(impact) -> list:
+    """Her gemi için ayrı uyarı: [(seviye, metin)]. Seviye 'warning' (aday yok) veya 'info' (hepsi karşılandı)."""
+    out = []
+    for name in dict.fromkeys(i.ship_name for i in impact):   # gemilerin ilk görülme sırası korunur
+        rows = [i for i in impact if i.ship_name == name]
+        lack = [i for i in rows if i.shortfall > 0]
+        if lack:
+            days = ", ".join(f"{i.day:%d.%m}" for i in lack)
+            out.append(("warning", f"Bu izin {name} gemisinde {len(rows)} günde eksik yaratıyor. "
+                                   f"{len(lack)} gün için uygun aday bulunamıyor: {days}"))
+        else:
+            out.append(("info", f"Bu izin {name} gemisinde {len(rows)} günde eksik yaratıyor; "
+                                "hepsi için uygun aday var."))
+    return out
