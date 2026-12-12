@@ -6,6 +6,8 @@ from core.importer import parse_ship_rows
 from services.imports import apply_ship_import, read_ship_xlsx, ship_template_xlsx
 from ui.common import fetch, flash, get_repo, guarded, show_flash
 
+from ui.auth_ui import require_admin  # noqa: E402
+require_admin()
 repo = get_repo()
 show_flash()
 st.title("Gemi ve makine")
