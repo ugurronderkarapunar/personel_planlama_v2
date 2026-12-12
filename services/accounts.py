@@ -1,4 +1,5 @@
 """Hesap akışı: isimle giriş, ilk girişte şifre belirleme, kilit, e-posta ile sıfırlama. Arayüzden bağımsız."""
+import re
 from datetime import datetime
 from typing import Callable, Optional, Tuple
 
@@ -113,3 +114,35 @@ def clear_password(repo, user_id) -> None:
     repo.update_user(user_id, {"password_hash": None, "failed_attempts": 0, "locked_until": None,
                                "reset_digest": None, "reset_expires": None, "reset_tries": 0,
                                "reset_verified": False})
+
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def register(repo, username: str, email: str, password: str) -> None:
+    """Önceden tanımlı bir hesabı ilk kez kaydeder: e-posta ve şifre. Kayıtlı hesap yeniden kaydedilemez."""
+    row = repo.user_by_username(username)
+    if row is None or not row.get("active", True):
+        raise ValueError("Hesap bulunamadı.")
+    if row.get("password_hash"):
+        raise ValueError("Bu hesap zaten kayıtlı. Giriş yapın ya da şifrenizi sıfırlayın.")
+    mail = (email or "").strip()
+    if not EMAIL_RE.match(mail):
+        raise ValueError("Geçerli bir e-posta adresi girin.")
+    weak = check_password_strength(password)
+    if weak:
+        raise ValueError(weak)
+    repo.update_user(row["id"], {"email": mail, "password_hash": hash_password(password),
+                                 "failed_attempts": 0, "locked_until": None})
+
+
+def delete_account(repo, actor_id, target_id) -> None:
+    """Hesap silme: yalnızca yönetici yapabilir; kendini silemez."""
+    actor = next((u for u in repo.users() if u["id"] == actor_id), None)
+    if actor is None or not actor.get("is_admin"):
+        raise ValueError("Hesap silme yalnızca proje yöneticisine açıktır.")
+    if actor_id == target_id:
+        raise ValueError("Kendi hesabınızı silemezsiniz.")
+    if not any(u["id"] == target_id for u in repo.users()):
+        raise ValueError("Hesap bulunamadı.")
+    repo.delete_user(target_id)
