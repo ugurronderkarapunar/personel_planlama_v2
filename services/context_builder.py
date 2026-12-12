@@ -1,11 +1,12 @@
 """Veritabanı satırlarını core/ modellerine çevirir ve Context kurar."""
 from __future__ import annotations
+from core.scoring import ORDER
 
 import json
 from datetime import date
 
 from core.holidays_tr import HolidayCalendar
-from core.models import Assignment, Context, Leave, Opinion, Person, Ship
+from core.models import Assignment, Context, Leave, Opinion, Person, Ship, PersonFlag
 from core.settings import Rules, rules_from_dict
 
 
@@ -59,6 +60,11 @@ def build_context(repo, calendar: HolidayCalendar, rules: Rules | None = None) -
                   for r in repo.opinions()],
         assignments=[Assignment(r["personnel_id"], r["ship_id"], _d(r["work_date"]))
                      for r in repo.assignments()],
+        person_scores={r["person_id"]: {k: r.get(k) for k in ORDER if r.get(k) is not None}
+                       for r in repo.manager_scores()},
+        vetoed_ids={r["person_id"] for r in repo.vetoes() if r.get("active", True)},
+        person_flags=[PersonFlag(r["person_id"], r.get("against_person_id"), r.get("flagger_username", ""),
+                                 r.get("note", ""), True) for r in repo.person_flags() if r.get("active", True)],
         ship_machines=ship_machines,
         history=history,
         rules=rules or load_rules(repo),
