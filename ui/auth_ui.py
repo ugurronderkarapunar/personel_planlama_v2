@@ -10,13 +10,17 @@ from services.accounts import (FIRST_LOGIN, authenticate, complete_reset, create
 from services.mailer import make_sender
 
 SESSION_KEY = "auth_user"
-LOGO = Path(__file__).resolve().parent.parent / "assets" / "logo.png"
+ASSETS = Path(__file__).resolve().parent.parent / "assets"
+LOGO_NAMES = ("sehir_hatlari_logo.png", "logo.png")   # hangisi varsa o kullanılır
 
 
 def show_logo(width: int = 240) -> None:
     """Logo varsa gösterilir (assets/sehir_hatlari_logo.png). Yoksa hiçbir şey gösterilmez."""
-    if LOGO.exists():
-        st.image(str(LOGO), width=width)
+    for name in LOGO_NAMES:
+        path = ASSETS / name
+        if path.exists():
+            st.image(str(path), width=width)
+            return
 
 
 def require_admin() -> None:
