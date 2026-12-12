@@ -1,13 +1,12 @@
 import io
 import unittest
-from datetime import date
 
 from openpyxl import Workbook
 
 from core.deviation import summarize
 from core.digest import daily_digest
 from core.errors import ValidationError
-from core.importer import HEADERS, parse_days, parse_rows
+from core.importer import parse_days, parse_rows
 from core.leave_impact import leave_impact
 from core.models import Assignment, Leave, Opinion, Ship
 from core.overview import day_overview
@@ -187,9 +186,9 @@ class ImportTests(unittest.TestCase):
 
     def test_sablon_geri_okunur(self):
         rows = read_xlsx(template_xlsx())
-        self.assertEqual([r["Ad Soyad"] for r in rows], ["AHMET YILMAZ", "MEHMET KAYA"])
+        self.assertEqual([r["Ad Soyad"] for r in rows], ["AHMET YILMAZ", "MEHMET KAYA", "ALİ YAĞCI"])  # şablon grupçu örneği içerir
         res = parse_rows(rows, {"GEMİ A": 1, "GEMİ B": 2}, [])
-        self.assertEqual((len(res.valid), len(res.errors)), (2, 0))
+        self.assertEqual((len(res.valid), len(res.errors)), (3, 0))  # 3 örnek, hepsi geçerli
 
     def test_excel_basliksiz_dosya_reddedilir(self):
         wb = Workbook(); wb.active.append(["a", "b"]); buf = io.BytesIO(); wb.save(buf)
