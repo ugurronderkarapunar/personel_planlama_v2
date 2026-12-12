@@ -20,12 +20,16 @@ def template_xlsx() -> bytes:
         cell.font = Font(bold=True, color="FFFFFF")
         cell.fill = PatternFill("solid", fgColor="14607A")
         ws.column_dimensions[chr(64 + c)].width = 22
-    ws.append(["AHMET YILMAZ", "Yağcı", "İzinci", "", "", "Pazar", "", "", "GEMİ A, GEMİ B"])
-    ws.append(["MEHMET KAYA", "Çarkçı", "Sabit", "GEMİ A", "Pazartesi, Çarşamba, Cuma", "Pazar", "", "", ""])
+    ws.append(["AHMET YILMAZ", "Yağcı", "İzinci", "", "", "Pazar", "", "", "GEMİ A, GEMİ B", ""])
+    ws.append(["MEHMET KAYA", "Çarkçı", "Sabit", "GEMİ A", "Pazartesi, Çarşamba, Cuma", "Pazar", "", "", "", ""])
+    ws.append(["ALİ YAĞCI", "Yağcı", "Grupçu", "", "Pazartesi, Çarşamba, Cuma", "Pazar", "", "", "",
+               "Pazartesi=GEMİ A; Çarşamba=GEMİ A; Cuma=GEMİ B"])
     info = wb.create_sheet("Açıklama")
     for line in [
         "Rol: Yağcı, Çarkçı veya Kaptan.",
-        "Durum: Sabit, İzinci, Tersane 8-5, Tersane Nöbet (boş bırakılırsa Sabit).",
+        "Durum: Sabit, Grupçu, İzinci, Tersane 8-5, Tersane Nöbet (boş bırakılırsa Sabit).",
+        "Grupçu: Gemi sütunu boş kalabilir; her vardiya gününün gemisini Gün-Gemi Planı'nda yazın.",
+        "Gün-Gemi Planı: 'Pazartesi=GEMİ A; Cuma=GEMİ B' biçiminde, gemiler ';' ile ayrılır. Yalnızca Grupçu için kullanılır.",
         "Gemi: Sabit için zorunlu (gemi önce uygulamada kayıtlı olmalı). İzinci için isteğe bağlı.",
         "Vardiya günleri: yalnızca Sabit için, en fazla 3 gün ve ardışık olmayan (virgülle ayırın).",
         "Haftalık izin: tam 1 gün, vardiya günlerinden biri olamaz.",
