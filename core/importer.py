@@ -11,7 +11,7 @@ from .validators import (upper_tr, validate_name, validate_shift_days, validate_
                          validate_yard_days)
 
 HEADERS = ["Ad Soyad", "Rol", "Durum", "Gemi", "Vardiya günleri", "Haftalık izin",
-           "Tersane günleri", "Nöbet gemisi", "Geçmiş gemiler"]
+           "Tersane günleri", "Nöbet gemisi", "Geçmiş gemiler", "Gün-Gemi Planı"]
 
 _ABBR = {"PZT": 0, "SAL": 1, "ÇAR": 2, "PER": 3, "CUM": 4, "CMT": 5, "PAZ": 6}
 _DAY_LOOKUP = {**{upper_tr(n): i for i, n in enumerate(WEEKDAYS)}, **_ABBR}
@@ -60,21 +60,47 @@ def _ship(text, ships: dict, label):
     return ships[key]
 
 
+def _parse_plan(text, ships: dict) -> dict:
+    """'Pazartesi=GEMİ A; Cuma=GEMİ B' -> {0: ship_id, 4: ship_id}. Ayraç olarak ';' kullanılır."""
+    out = {}
+    for part in str(text or "").split(";"):
+        if not part.strip():
+            continue
+        if "=" not in part:
+            raise ValidationError(f"Gün-Gemi Planı biçimi 'Pazartesi=GEMİ A; Cuma=GEMİ B' olmalı (hatalı: '{part.strip()}').")
+        day_text, ship_text = part.split("=", 1)
+        key = upper_tr(day_text.strip())
+        if key not in _DAY_LOOKUP:
+            raise ValidationError(f"Gün-Gemi Planı'nda bilinmeyen gün: '{day_text.strip()}'.")
+        out[_DAY_LOOKUP[key]] = _ship(ship_text, ships, "Gün-Gemi Planı'ndaki gemi")
+    return out
+
+
 def _parse_one(row: dict, ships: dict) -> ImportItem:
     name = validate_name(row.get("Ad Soyad", ""))
     role = _choice(row.get("Rol", ""), ROLES, "Rol")
     status = _choice(row.get("Durum") or STATUS_FIXED, STATUSES, "Durum")
-    if status == STATUS_GROUP:
-        raise ValidationError("Grupçu personel Excel'den eklenemez; Personel formunda gün-gemi planını girin.")
     if role != ROLE_OILER and status != STATUS_FIXED:
         raise ValidationError("Çarkçı ve kaptan için durum 'Sabit' olmalıdır.")
     ship_id = yard_ship = None
     shift, yard = (), ()
+    weekday_ships = []
     if status == STATUS_FIXED:
         ship_id = _ship(row.get("Gemi"), ships, "Gemi")
         shift = validate_shift_days(parse_days(row.get("Vardiya günleri")))
         if not shift:
             raise ValidationError("Sabit personel için en az bir vardiya günü gerekir.")
+    elif status == STATUS_GROUP:
+        shift = validate_shift_days(parse_days(row.get("Vardiya günleri")))
+        if not shift:
+            raise ValidationError("Grupçu personel için en az bir vardiya günü gerekir.")
+        plan = _parse_plan(row.get("Gün-Gemi Planı"), ships)
+        missing = [WEEKDAYS[d] for d in shift if d not in plan]
+        if missing:
+            raise ValidationError("Grupçu için her vardiya gününün gemisi 'Gün-Gemi Planı' sütununda "
+                                  f"yazılmalı; eksik: {', '.join(missing)}.")
+        weekday_ships = [{"weekday": d, "ship_id": plan[d]} for d in shift]
+        ship_id = plan[shift[0]]
     elif status == STATUS_RELIEF:
         if str(row.get("Gemi") or "").strip():
             ship_id = _ship(row.get("Gemi"), ships, "Gemi")
@@ -92,6 +118,8 @@ def _parse_one(row: dict, ships: dict) -> ImportItem:
     data = {"full_name": name, "role": role, "status": status, "shift_days": list(shift),
             "weekly_off": off, "ship_id": ship_id, "yard_days": list(yard),
             "yard_ship_id": yard_ship, "active": True}
+    if status == STATUS_GROUP:
+        data["weekday_ships"] = weekday_ships
     return ImportItem(0, data, history)
 
 
