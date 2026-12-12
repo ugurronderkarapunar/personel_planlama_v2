@@ -4,6 +4,8 @@ import streamlit as st
 from ui.common import fetch, fmt_ts, get_repo, show_flash
 from ui.render import records
 
+from ui.auth_ui import require_admin  # noqa: E402
+require_admin()
 repo = get_repo()
 show_flash()
 st.title("Geçmiş")
