@@ -10,6 +10,8 @@ import streamlit as st
 from core.errors import LOG_FILE
 from ui.common import get_repo, guarded, show_flash
 
+from ui.auth_ui import require_admin  # noqa: E402
+require_admin()
 repo = get_repo()
 show_flash()
 st.title("Yedek ve hatalar")
