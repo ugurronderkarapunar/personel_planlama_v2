@@ -11,7 +11,7 @@ from typing import Optional
 from .constants import FIXED_LIKE
 from .constants import (
     DAY_AREFE,
-    DAY_BAYRAM, ROLE_CAPTAIN, ROLE_ENGINEER, ROLE_OILER, STATUS_FIXED, STATUS_YARD_DAY, WEEKDAYS,
+    DAY_BAYRAM, ROLE_CAPTAIN, ROLE_ENGINEER, ROLE_OILER, STATUS_YARD_DAY, WEEKDAYS,
 )
 from .hours import month_summary
 from .models import Context, Person, Ship
@@ -102,7 +102,7 @@ def rule_experience(p: Person, ship: Ship, ctx: Context) -> Optional[Reason]:
 
 def ship_evaluators(ship: Ship, ctx: Context) -> list:
     return [p for p in ctx.people.values()
-            if ship.id in p.all_ship_ids() and p.role in (ROLE_ENGINEER, ROLE_CAPTAIN) and p.active]
+            if p.serves_ship(ship.id) and p.role in (ROLE_ENGINEER, ROLE_CAPTAIN) and p.active]
 
 
 def veto_split(oiler_id: int, ship: Ship, ctx: Context) -> tuple:
@@ -111,8 +111,16 @@ def veto_split(oiler_id: int, ship: Ship, ctx: Context) -> tuple:
     Gemiye göre karar verici (Kaptan/Çarkçı) seçiliyse yalnızca onun vetosu engeller.
     Seçilmemişse her iki taraftan gelen veto engeller (güvenli varsayılan).
     """
-    ev = {p.id: p for p in ship_evaluators(ship, ctx)}
-    vetoes = [o for o in ctx.opinions if o.oiler_id == oiler_id and o.veto and o.evaluator_id in ev]
+    # Yalnızca bu yağcının vetolarına bakılır (tüm kişiler taranmaz); sonuç ship_evaluators ile aynıdır.
+    ev = {}
+    vetoes = []
+    for o in ctx.opinions:
+        if o.oiler_id != oiler_id or not o.veto:
+            continue
+        e = ctx.people.get(o.evaluator_id)
+        if e is not None and e.serves_ship(ship.id) and e.role in (ROLE_ENGINEER, ROLE_CAPTAIN) and e.active:
+            ev[e.id] = e
+            vetoes.append(o)
     if ship.decision_maker:
         blocking = [o for o in vetoes if ev[o.evaluator_id].role == ship.decision_maker]
     else:
