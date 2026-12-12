@@ -176,7 +176,6 @@ def evaluate(p: Person, ship: Ship, d: date, ctx: Context) -> Evaluation:
         rule_not_busy(worked, d),
         rule_not_exit_day(worked, d),
         rule_experience(p, ship, ctx),
-        rule_no_veto(p, ship, ctx),
         rule_weekly_limit(worked, d, ctx.rules.max_weekly_shifts),
         rule_monthly_capacity(p, d, ctx),
     ]
