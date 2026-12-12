@@ -2,7 +2,7 @@
 from datetime import date
 
 from core.holidays_tr import HolidayCalendar
-from core.models import Assignment, Context, Leave, Opinion, Person, Ship
+from core.models import Context, Person, Ship
 
 MON = date(2026, 6, 1)  # Pazartesi
 assert MON.weekday() == 0
