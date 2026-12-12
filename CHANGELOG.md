@@ -1,9 +1,18 @@
-[CHANGELOG.md](https://github.com/user-attachments/files/36238015/CHANGELOG.md)
+[CHANGELOG.md](https://github.com/user-attachments/files/36258141/CHANGELOG.md)
 # Değişiklik günlüğü
 
 Sürüm numarası: **MAJOR.MINOR.PATCH**. Yeni özellik MINOR, hata düzeltmesi PATCH, büyük yeniden yapılanma MAJOR artırır.
 Her sürüm GitHub'da `v3.1.0` gibi bir **etiket (tag)** ile işaretlenir; geri dönüş için bkz. `SURUMLEME.md`.
 Veritabanı değişiklikleri **yalnızca eklemelidir**; bu yüzden eski sürüm kodu yeni şemayla da çalışır (bir test bunu denetler).
+
+## 3.3.0 - 2026-12-12
+- Düzeltme: İzin uyarısı, birden çok gemide eksik yaratan izinlerde her gemi için ayrı ve doğru sayılarla gösterilir (önceden tek gemi adı ve toplam gün sayısı yazılıyordu).
+- Excel personel şablonuna "Gün-Gemi Planı" sütunu eklendi; Grupçu personel Excel'den eklenebilir (ör. "Pazartesi=GEMİ A; Cuma=GEMİ B").
+- Yedekten geri yükleme: Ayarlar > Sistem kontrolü'nde JSON yedeği yüklenir; yalnızca veritabanında olmayan kayıtlar eklenir, hiçbir şey silinmez veya üzerine yazılmaz. Önizleme ve onay kutusu ile çalışır.
+- Haftalık taslak: Çok günlü plan sayfasında bir tarih aralığındaki eksik gün-gemi boşlukları sırayla önerilir; "Taslağı kaydet" basılana kadar veri değişmez.
+- Performans: Veto kontrolü yalnızca ilgili görüşlere bakar; taslak gün özetini gün başına bir kez hesaplar. Grupçu eklemesiyle oluşan yavaşlama giderildi (ölçüm: scripts/perf_check.py).
+- Test: izin uyarısı, grupçu içe aktarma, geri yükleme, haftalık taslak ve gemi sayfası Excel yükleme için davranış testleri eklendi.
+- Şablon örnekleri değişti: grupçu örneği eklendi (eski test beklentileri buna göre güncellendi).
 
 ## 3.2.0 - 2026-12-11
 - Arefe kuralı: arefe günü çalışılırsa 10 saat (6+4) bayram/arefe saati sayılır; arefe günü vardiya çıkışı artık saat yazmaz.
