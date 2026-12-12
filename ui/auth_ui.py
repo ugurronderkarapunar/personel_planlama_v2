@@ -1,14 +1,29 @@
 """Giriş ekranı: isim seçimi, ilk giriş şifresi, kilit, e-posta ile sıfırlama (arayüz katmanı)."""
 from datetime import datetime
+from pathlib import Path
 
 import streamlit as st
 
 from core.access import KNOWN_ROLES
-from services.accounts import (FIRST_LOGIN, authenticate, complete_reset, create_account, request_reset,
-                               set_password, verify_reset_code)
+from services.accounts import (FIRST_LOGIN, authenticate, complete_reset, create_account, register,
+                               request_reset, set_password, verify_reset_code)
 from services.mailer import make_sender
 
 SESSION_KEY = "auth_user"
+LOGO = Path(__file__).resolve().parent.parent / "assets" / "sehir_hatlari_logo.png"
+
+
+def show_logo(width: int = 240) -> None:
+    """Logo varsa gösterilir (assets/sehir_hatlari_logo.png). Yoksa hiçbir şey gösterilmez."""
+    if LOGO.exists():
+        st.image(str(LOGO), width=width)
+
+
+def require_admin() -> None:
+    """Yönetici olmayan kullanıcı için sayfayı durdurur."""
+    if not (current_user() or {}).get("is_admin"):
+        st.error("Bu sayfa yalnızca proje yöneticisine açıktır.")
+        st.stop()
 
 
 def current_user():
@@ -59,6 +74,7 @@ def require_login(repo) -> bool:
 
 
 def _login_screen(repo) -> None:
+    show_logo()
     st.title("Giriş")
     people = [u for u in repo.users() if u.get("active", True)]
     if not people:
@@ -85,19 +101,21 @@ def _login_screen(repo) -> None:
 
 
 def _first_login_form(repo, username: str) -> None:
-    st.subheader("İlk giriş: şifrenizi belirleyin")
-    st.info("Şifreniz en az 4 karakter olmalı ve büyük-küçük harf duyarlıdır. Bu şifreyi her girişte "
-            "soracağız; istediğiniz zaman değiştirebilirsiniz.")
-    with st.form("first_login"):
-        p1 = st.text_input("Yeni şifre", type="password")
-        p2 = st.text_input("Yeni şifre (tekrar)", type="password")
-        if st.form_submit_button("Şifreyi kaydet", type="primary"):
+    """Önceden tanımlı hesabın ilk kaydı: e-posta ve şifre. Şifre büyük-küçük harf duyarlıdır."""
+    row = repo.user_by_username(username) or {}
+    st.subheader(f"Kayıt ol: {row.get('display_name') or username}")
+    st.info("Hesabınızı e-posta adresiniz ve bir şifre ile etkinleştirin. Şifre en az 4 karakter olmalı ve "
+            "büyük-küçük harf duyarlıdır. Şifre sıfırlama için e-posta adresiniz kullanılacaktır.")
+    with st.form("register"):
+        email = st.text_input("E-posta adresiniz")
+        p1 = st.text_input("Şifre", type="password")
+        p2 = st.text_input("Şifre (tekrar)", type="password")
+        if st.form_submit_button("Kaydı tamamla", type="primary"):
             if p1 != p2:
                 st.error("Şifreler eşleşmiyor.")
             else:
                 try:
-                    row = repo.user_by_username(username)
-                    set_password(repo, row["id"], p1)
+                    register(repo, username, email, p1)
                     st.session_state.pop("first_login_user", None)
                     _store(repo.user_by_username(username))
                     st.rerun()
