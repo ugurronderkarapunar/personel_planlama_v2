@@ -1,68 +1,104 @@
-"""Çarkçı ve kaptan görüşleri: puan (1-5), veto, neden."""
+"""Görüşler: pörtföy sahibi kendi rolündeki personele kriter puanı, veto ve sorun uyarısı girer.
+
+Yetki: yönetici yalnızca yönettiği rolde yazar; görebildiği diğer roller salt okunur görünür.
+Proje yöneticisi her role yazar.
+"""
 import pandas as pd
 import streamlit as st
 
-from core.constants import ROLE_CAPTAIN, ROLE_ENGINEER, ROLE_OILER
-from core.errors import ValidationError
-from ui.common import fetch, flash, get_repo, guarded, show_flash
+from core.access import can_manage, can_view, user_from_row
+from core.constants import ROLE_CAPTAIN, ROLE_ENGINEER
+from core.scoring import ORDER, overall_score, validate_criteria
+from ui.auth_ui import current_user
+from ui.common import flash, get_repo, guarded, show_flash
+
+CRITERIA_LABEL = {
+    "uyum": "Çarkçı/kaptanla uyum",
+    "is_bilgisi": "İş bilgisi",
+    "gelis_gidis": "İşe geliş-gidiş saatleri",
+    "portfoy_iliskisi": "Pörtföy sahibiyle ilişki (düşük ağırlık)",
+}
 
 repo = get_repo()
 show_flash()
-st.title("Çarkçı ve kaptan görüşleri")
+st.title("Görüşler")
 
-people, ships, opinions = fetch(repo.personnel, repo.ships, repo.opinions)
-by_id = {p["id"]: p for p in people}
-ship_name = {s["id"]: s for s in ships}
-
-evaluators = [p for p in people if p["role"] in (ROLE_ENGINEER, ROLE_CAPTAIN)]
-oilers = [p for p in people if p["role"] == ROLE_OILER]
-if not evaluators or not oilers:
-    st.info("Görüş girmek için en az bir çarkçı/kaptan ve bir yağcı kayıtlı olmalıdır.")
+me = current_user()
+if not me:
+    st.error("Oturum bulunamadı.")
     st.stop()
+user = user_from_row(me)
 
-ev_id = st.selectbox("Görüşü veren", [p["id"] for p in evaluators],
-                     format_func=lambda i: f'{by_id[i]["full_name"]} ({by_id[i]["role"]}, '
-                                           f'{ship_name[by_id[i]["ship_id"]]["name"] if by_id[i].get("ship_id") else "gemi yok"})')
-ev = by_id[ev_id]
-if not ev.get("ship_id"):
-    st.warning("Bu kişinin mevcut gemisi seçilmemiş; görüşü hiçbir geminin önerisinde kullanılmaz.")
+
+def applicable(role: str) -> list:
+    """Bu rol için geçerli kriterler (zabitanda uyum kriteri yok)."""
+    if role in (ROLE_CAPTAIN, ROLE_ENGINEER):
+        return [k for k in ORDER if k != "uyum"]
+    return list(ORDER)
+
+
+people = [p for p in repo.personnel() if p.get("active", True) and p.get("deleted_at") is None]
+visible = [p for p in people if can_view(user, p["role"])]
+scores = {r["person_id"]: r for r in repo.manager_scores()}
+vetoes = {r["person_id"]: r for r in repo.vetoes() if r.get("active", True)}
+flags_open = {}
+for f in repo.person_flags():
+    if f.get("active", True):
+        flags_open[f["person_id"]] = flags_open.get(f["person_id"], 0) + 1
+
+if user.is_admin:
+    st.caption(f"Giriş: {user.display_name} (proje yöneticisi). Tüm roller görünür ve puanlanabilir.")
 else:
-    dm = ship_name[ev["ship_id"]].get("decision_maker")
-    st.caption(f'{ship_name[ev["ship_id"]]["name"]} için karar verici: {dm or "belirtilmedi (her iki taraftan veto engeller)"}.')
+    st.caption(f"Giriş: {user.display_name}. Yönettiğiniz roller: {', '.join(user.manages) or '—'}. "
+               f"Görebildiğiniz roller: {', '.join(user.views) or '—'}.")
 
-oiler_id = st.selectbox("Yağcı", [p["id"] for p in oilers], format_func=lambda i: by_id[i]["full_name"])
-existing = next((o for o in opinions if o["evaluator_id"] == ev_id and o["oiler_id"] == oiler_id), {})
-k = f"op{ev_id}_{oiler_id}"
+mine = [p for p in visible if can_manage(user, p["role"])]
+others = [p for p in visible if not can_manage(user, p["role"])]
 
-score = st.radio("Puan (5 en iyi, 1 en kötü)", [None, 1, 2, 3, 4, 5], horizontal=True, key=k + "s",
-                 index=[None, 1, 2, 3, 4, 5].index(existing.get("score")),
-                 format_func=lambda v: "Puan yok" if v is None else str(v))
-veto = st.checkbox("İstemiyorum (veto)", value=existing.get("veto", False), key=k + "v",
-                   help="Karar verici işaretlerse yağcı bu gemide önerilmez.")
-reason = st.text_area("Neden", value=existing.get("reason", ""), key=k + "r")
+st.subheader("Puanlama ve veto (yönettiğiniz roller)")
+if not mine:
+    st.info("Yönettiğiniz rolde personel yok ya da size bir rol atanmamış.")
+for p in mine:
+    pid = p["id"]
+    row = scores.get(pid, {})
+    current = {k: row.get(k) for k in ORDER}
+    s = overall_score(p["role"], current)
+    summary = (f"{p['full_name']} ({p['role']}) — puan: {s:.2f}" if s is not None
+               else f"{p['full_name']} ({p['role']}) — puansız")
+    if pid in vetoes:
+        summary += " — VETO"
+    if flags_open.get(pid):
+        summary += f" — {flags_open[pid]} sorun uyarısı"
+    with st.expander(summary):
+        with st.form(f"puan_{pid}"):
+            values = {}
+            for k in applicable(p["role"]):
+                options = [None, 1, 2, 3, 4, 5]
+                values[k] = st.radio(CRITERIA_LABEL[k], options, horizontal=True, index=options.index(current[k]),
+                                     format_func=lambda v: "—" if v is None else str(v), key=f"{pid}_{k}")
+            veto = st.checkbox("Bu personeli veto et (önerilmesin)", value=pid in vetoes, key=f"veto_{pid}",
+                               help="Veto kalıcı değildir; istediğiniz zaman kaldırabilirsiniz. "
+                                    "Veto varsa puan ne olursa olsun önerilmez.")
+            note = st.text_input("Sorun uyarısı (isteğe bağlı; yalnızca bilgi verir, önerilmeyi engellemez)",
+                                 key=f"note_{pid}")
+            if st.form_submit_button("Kaydet", type="primary"):
+                with guarded():
+                    crit = {k: v for k, v in values.items() if v is not None}
+                    validate_criteria(crit)
+                    repo.set_manager_scores(pid, user.username, crit)
+                    repo.set_veto(pid, user.username, veto)
+                    if note.strip():
+                        repo.add_person_flag(pid, None, user.username, note)
+                    flash(f"{p['full_name']} kaydedildi.")
+                    st.rerun()
 
-if st.button("Görüşü kaydet", type="primary"):
-    with guarded():
-        if score is None and not veto:
-            raise ValidationError("Puan seçin veya veto işaretleyin.")
-        repo.save_opinion(ev_id, oiler_id, score, veto, reason)
-        flash("Görüş kaydedildi.")
-        st.rerun()
-
-st.subheader(f"{ev['full_name']} tarafından girilen görüşler")
-mine = [o for o in opinions if o["evaluator_id"] == ev_id]
-if mine:
+st.subheader("Diğer roller (salt okunur)")
+if others:
     st.dataframe(pd.DataFrame([{
-        "Yağcı": by_id.get(o["oiler_id"], {}).get("full_name", "?"),
-        "Puan": o["score"] if o["score"] is not None else "—",
-        "Veto": "Evet" if o["veto"] else "—", "Neden": o["reason"]} for o in mine]),
-        use_container_width=True, hide_index=True)
-    oid = st.selectbox("Silinecek görüş", [o["id"] for o in mine],
-                       format_func=lambda i: by_id.get(next(o["oiler_id"] for o in mine if o["id"] == i), {}).get("full_name", "?"))
-    if st.button("Görüşü sil"):
-        with guarded():
-            repo.delete_opinion(oid)
-            flash("Görüş silindi.")
-            st.rerun()
+        "Ad soyad": p["full_name"], "Rol": p["role"],
+        "Puan": (f"{overall_score(p['role'], {k: scores.get(p['id'], {}).get(k) for k in ORDER}):.2f}"
+                 if overall_score(p["role"], {k: scores.get(p["id"], {}).get(k) for k in ORDER}) is not None else "—"),
+        "Veto": "Evet" if p["id"] in vetoes else "",
+    } for p in others]), hide_index=True)
 else:
-    st.caption("Bu kişi henüz görüş girmemiş.")
+    st.caption("Görebildiğiniz başka rol yok.")
