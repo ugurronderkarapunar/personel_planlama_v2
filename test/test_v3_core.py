@@ -8,14 +8,14 @@ from core.digest import daily_digest
 from core.errors import ValidationError
 from core.importer import parse_days, parse_rows
 from core.leave_impact import leave_impact
-from core.models import Assignment, Leave, Opinion, Ship
+from core.models import Assignment, Leave, Ship
 from core.overview import day_overview
 from core.reporting import overtime_table
 from core.settings import Rules, validate_rules
 from core.suggest import suggest
 from core.swap import check_swap
 from services.imports import read_xlsx, template_xlsx
-from tests.helpers import day, make_ctx, person
+from tests.helpers import day, make_ctx, person, uniform
 
 
 # ---------- gemi başına gereken yağcı ----------
@@ -48,9 +48,9 @@ class FairTests(unittest.TestCase):
         ppl = [person(100 + i, f"YAĞCI {chr(65 + i)}") for i in range(3)]
         # A bu ay 4 vardiya yapmış (24 saat), B 1 (6 saat), C hiç (0)
         asg = [Assignment(100, 2, day(i)) for i in (7, 9, 11, 14)] + [Assignment(101, 2, day(7))]
-        ops = [Opinion(20, 100, 5), Opinion(20, 101, 4), Opinion(20, 102, 3)]
         capt = person(20, "ÇARKÇI ALİ", role="Çarkçı", status="Sabit", ship_id=1, shift_days=(0,))
-        return make_ctx(ppl + [capt], history={p.id: {1} for p in ppl}, assignments=asg, opinions=ops, **kw)
+        return make_ctx(ppl + [capt], history={p.id: {1} for p in ppl}, assignments=asg,
+                        person_scores={100: uniform(5), 101: uniform(4), 102: uniform(3)}, **kw)
 
     def test_kapali_modda_puan_onde(self):
         res = suggest(1, day(21), self.world(), fair=False)
