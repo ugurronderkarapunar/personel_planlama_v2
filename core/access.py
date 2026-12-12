@@ -51,3 +51,16 @@ def user_from_row(row: dict) -> User:
     return User(id=row["id"], username=row["username"], display_name=row.get("display_name") or row["username"],
                 manages=tuple(row.get("manages") or []), views=tuple(row.get("views") or []),
                 is_admin=bool(row.get("is_admin")), active=bool(row.get("active", True)))
+
+
+# Yalnızca proje yöneticisinin açabildiği sayfalar (sayfa dosyasının adı, uzantısız).
+ADMIN_ONLY_PAGES = frozenset({"2_personel", "1_gemi_makine", "12_gecmis", "7_yedek_hatalar"})
+
+
+def can_open_page(user: User, page: str) -> bool:
+    return user.is_admin or page not in ADMIN_ONLY_PAGES
+
+
+def admin_only_pages_hidden(user: User) -> set:
+    """Bu kullanıcıdan gizlenecek sayfalar."""
+    return set() if user.is_admin else set(ADMIN_ONLY_PAGES)
