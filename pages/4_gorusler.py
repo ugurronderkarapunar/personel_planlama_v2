@@ -10,7 +10,7 @@ from core.access import can_manage, can_view, user_from_row
 from core.constants import ROLE_CAPTAIN, ROLE_ENGINEER
 from core.scoring import ORDER, overall_score, validate_criteria
 from ui.auth_ui import current_user
-from ui.common import flash, get_repo, guarded, show_flash
+from ui.common import fetch, flash, get_repo, guarded, show_flash
 
 CRITERIA_LABEL = {
     "uyum": "Çarkçı/kaptanla uyum",
@@ -37,12 +37,13 @@ def applicable(role: str) -> list:
     return list(ORDER)
 
 
-people = [p for p in repo.personnel() if p.get("active", True) and p.get("deleted_at") is None]
+people_all, manager_rows, veto_rows, flag_rows = fetch(repo.personnel, repo.manager_scores, repo.vetoes, repo.person_flags)
+people = [p for p in people_all if p.get("active", True) and p.get("deleted_at") is None]
 visible = [p for p in people if can_view(user, p["role"])]
-scores = {r["person_id"]: r for r in repo.manager_scores()}
-vetoes = {r["person_id"]: r for r in repo.vetoes() if r.get("active", True)}
+scores = {r["person_id"]: r for r in manager_rows}
+vetoes = {r["person_id"]: r for r in veto_rows if r.get("active", True)}
 flags_open = {}
-for f in repo.person_flags():
+for f in flag_rows:
     if f.get("active", True):
         flags_open[f["person_id"]] = flags_open.get(f["person_id"], 0) + 1
 
