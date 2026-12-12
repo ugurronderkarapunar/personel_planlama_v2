@@ -415,6 +415,11 @@ class Repo:
         self.audit("Kullanıcı", f"Eklendi: {row['username']}")
         return out
 
+    def delete_user(self, id_) -> None:
+        """Hesabı kalıcı olarak siler (yönetici işlemi). Hesap kayıtları personel verisini etkilemez."""
+        self._delete("users", id=id_)
+        self.audit("Kullanıcı", f"Silindi: id {id_}")
+
     def update_user(self, id_, row: dict) -> None:
         self._update("users", id_, row)
         self.audit("Kullanıcı", f"Güncellendi: id {id_}")
