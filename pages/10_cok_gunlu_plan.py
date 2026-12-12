@@ -9,8 +9,8 @@ from core.errors import AppError, log_error
 from core.multiday import plan_days
 from core.schedule import iter_days
 from services.assign import assign_person
-from ui.common import (DAY_TYPE_LABEL, fetch, flash, fmt_date, get_calendar, get_repo, guarded,
-                       load_ctx, show_flash)
+from ui.common import (DAY_TYPE_LABEL, flash, fmt_date, get_calendar, get_repo, guarded, load_ctx,
+                       show_flash)
 
 repo = get_repo()
 cal = get_calendar()
@@ -79,3 +79,39 @@ if state and state["ship"] == ship_id:
         flash(f"{ok} atama kaydedildi." + (f" {len(failed)} atama kurallara uymadığı için kaydedilemedi: "
                                             + "; ".join(failed) if failed else ""))
         st.rerun()
+
+# ---------------- Haftalık taslak ----------------
+st.divider()
+st.subheader("Haftalık taslak")
+st.caption("Seçilen tarih aralığındaki eksik gün-gemi boşluklarını sırayla önerir. "
+           "'Taslağı kaydet' basılana kadar hiçbir şey değişmez; her atama kurallara göre tekrar kontrol edilir.")
+rng = st.date_input("Tarih aralığı (başlangıç ve bitiş)", value=(date.today(), date.today() + timedelta(days=6)),
+                    format="DD.MM.YYYY", key="draft_rng")
+if isinstance(rng, (tuple, list)) and len(rng) == 2:
+    if st.button("Taslak oluştur", key="draft_go"):
+        from core.week_draft import draft_period
+        with guarded():
+            st.session_state["draft"] = draft_period(load_ctx(), rng[0], rng[1])
+    res = st.session_state.get("draft")
+    if res is not None:
+        if res.items:
+            st.dataframe(pd.DataFrame([{"Tarih": fmt_date(i.day), "Gemi": i.ship_name, "Kişi": i.person_name,
+                                        "Tür": "Yedek" if i.is_relief else "Normal"} for i in res.items]),
+                         hide_index=True)
+        else:
+            st.info("Bu aralıkta doldurulacak boşluk yok.")
+        if res.unfilled:
+            st.warning("Aday bulunamayan boşluklar: " + ", ".join(f"{fmt_date(d)} {n}" for d, n in res.unfilled))
+        if res.items and st.button(f"Taslağı kaydet ({len(res.items)} atama)", type="primary", key="draft_save"):
+            ok, failed = 0, []
+            for i in res.items:
+                try:
+                    assign_person(repo, cal, i.person_id, i.ship_id, i.day)
+                    ok += 1
+                except AppError as exc:
+                    log_error(exc.code, exc.detail)
+                    failed.append(f"{fmt_date(i.day)} {i.person_name}: {exc.detail}")
+            st.session_state.pop("draft", None)
+            flash(f"{ok} atama kaydedildi." + (f" {len(failed)} atama kurallara uymadığı için kaydedilemedi: "
+                                              + "; ".join(failed) if failed else ""))
+            st.rerun()
