@@ -1,3 +1,7 @@
+
+
+Uploading personel-planlama-tanitim.mp4…
+
 [README.md](https://github.com/user-attachments/files/36263598/README.md)
 # Personel Planlama
 
