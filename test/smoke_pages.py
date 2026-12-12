@@ -99,12 +99,13 @@ def seeded_repo():
     return r
 
 
-def run_page(path, repo, press=(), upload=None):
+def run_page(path, repo, press=(), upload=None, session=None):
     fake = Fake(press)
     fake.upload = upload
     mod = types.ModuleType("streamlit")
     mod.__dict__.update({n: getattr(fake, n) for n in dir(Fake) if not n.startswith("_")})
     mod.session_state, mod.secrets = fake.session_state, fake.secrets
+    fake.session_state.update(session or {})
     mod.__getattr__ = lambda n: getattr(fake, n)
     sys.modules["streamlit"] = mod
     for m in [m for m in sys.modules if m.startswith("ui.")]:
@@ -189,6 +190,14 @@ if __name__ == "__main__":
     n0 = len(repo.personnel())
     st_, _ = run_page("pages/2_personel.py", repo, press={"kişiyi içe aktar"}, upload=Up())
     print("toplu yukleme:", st_, "eklenen:", len(repo.personnel()) - n0)
+    # Görüşler: yönetici oturumuyla sayfa çizilmeli (oturumsuz sayfa durur)
+    admin = {"auth_user": {"id": 1, "username": "uygur", "display_name": "Uğur Karapunar",
+                           "manages": ["Kaptan", "Çarkçı", "Yağcı", "Güverte Lt.", "Gemici"],
+                           "views": ["Kaptan", "Çarkçı", "Yağcı", "Güverte Lt.", "Gemici"],
+                           "is_admin": True, "active": True}}
+    st_g, _ = run_page("pages/4_gorusler.py", repo, session=admin)
+    print("gorusler (yonetici):", st_g)
+    assert st_g == "ok", st_g
     # şablondaki AHMET YILMAZ örnek veride zaten var -> atlanır; MEHMET KAYA ve grupçu ALİ YAĞCI eklenir
     assert len(repo.personnel()) - n0 == 2
     victim = next(p_["id"] for p_ in repo.personnel() if p_["full_name"] == "AHMET YILMAZ")
