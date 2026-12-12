@@ -4,7 +4,7 @@ Gemi personeli (Yağcı, Çarkçı, Kaptan) için kural tabanlı vardiya öneris
 
 ## 🎥 Uygulama Tanıtımı
 
-https://github.com/user-attachments/assets/cc7f57aa-31d4-4e11-886e-094a4f5088ae
+https://github.com/user-attachments/assets/d95bf387-d6cf-4972-bfbe-a89d4f4281ab
 
 )
 
