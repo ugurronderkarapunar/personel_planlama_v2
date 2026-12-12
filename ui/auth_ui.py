@@ -10,7 +10,7 @@ from services.accounts import (FIRST_LOGIN, authenticate, complete_reset, create
 from services.mailer import make_sender
 
 SESSION_KEY = "auth_user"
-LOGO = Path(__file__).resolve().parent.parent / "assets" / "sehir_hatlari_logo.png"
+LOGO = Path(__file__).resolve().parent.parent / "assets" / "logo.png"
 
 
 def show_logo(width: int = 240) -> None:
