@@ -363,6 +363,14 @@ class Repo:
     OPTIONAL_TABLES = ("settings", "holidays", "leave_balances", "audit_log", "suggestion_log")
 
     @_wrap("ERR-PLN-011")
+    def restore_rows(self, table: str, rows: list) -> int:
+        """Yedekten gelen satırları ekler (yalnızca geri yükleme için). Mevcut satırlara dokunmaz."""
+        for row in rows:
+            self.c.table(table).insert(row).execute()
+        self.clear_cache()
+        self.audit("Yedek", f"Geri yüklendi: {table} ({len(rows)} kayıt)")
+        return len(rows)
+
     def export_all(self) -> dict:
         self.clear_cache()
         data = {t: self._select(t) for t in self.TABLES}
