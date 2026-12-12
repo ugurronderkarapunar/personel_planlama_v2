@@ -37,5 +37,4 @@ Denizcilik operasyonlarında gemi bazlı vardiya planlaması; yasal çalışma k
    pip install -r requirements.txt
    cp .streamlit/secrets.toml.example .streamlit/secrets.toml
 
-https://github.com/user-attachments/assets/f73470c5-a620-4b12-832b-501c4e512332
 
