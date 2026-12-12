@@ -3,7 +3,6 @@ from datetime import date
 
 import streamlit as st
 
-from core.errors import ValidationError
 from core.version import APP_VERSION, RELEASE_DATE
 from core.settings import DEFAULT_RULES, RULE_META, Rules, rules_to_dict, validate_rules
 from services.context_builder import holidays_file_entries, load_rules
@@ -139,6 +138,32 @@ with tab_sys:
         except Exception as exc:  # noqa: BLE001
             st.error("Yazma başarısız.")
             st.code(str(exc))
+
+    st.subheader("Yedekten geri yükle")
+    st.caption("Haftalık yedek dosyasını (JSON) yükleyin. Yalnızca veritabanında OLMAYAN kayıtlar eklenir; "
+               "mevcut kayıtlar değişmez ve hiçbir şey silinmez.")
+    yedek = st.file_uploader("Yedek dosyası (.json)", type=["json"], key="restore_file")
+    if yedek is not None:
+        import json
+        from services.restore import plan_restore, restore_backup, restore_order
+        try:
+            backup = json.loads(yedek.getvalue().decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            backup = None
+            st.error("Dosya okunamadı; geçerli bir yedek JSON'u değil.")
+        if isinstance(backup, dict):
+            plan = plan_restore(repo.export_all(), backup, restore_order())
+            records([{"Tablo": t, "Eklenecek": len(new), "Zaten var": skipped}
+                     for t, (new, skipped) in plan.items() if new or skipped], "Tablo", key="restore_prev")
+            if any(new for new, _ in plan.values()):
+                ok = st.checkbox("Eksik kayıtların eklenmesini onaylıyorum", key="restore_ok")
+                if st.button("Eksikleri geri yükle", type="primary", disabled=not ok, key="restore_go"):
+                    with guarded():
+                        restore_backup(repo, backup)
+                        flash("Geri yükleme tamamlandı.")
+                        st.rerun()
+            else:
+                st.info("Yedekte veritabanında olmayan kayıt yok.")
 
 # ---------------- Telefona ekle ----------------
 with tab_phone:
