@@ -1,7 +1,7 @@
 """Uygulama sürümü. Her yayında burası ve CHANGELOG.md birlikte güncellenir (bir test bunu denetler)."""
 
-APP_VERSION = "3.2.0"
-RELEASE_DATE = "2026-12-11"
+APP_VERSION = "3.3.0"
+RELEASE_DATE = "2026-12-12"
 
 
 def current_release_notes() -> str:
