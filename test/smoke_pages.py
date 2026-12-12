@@ -6,7 +6,6 @@ Gerçek Streamlit davranışını DOĞRULAMAZ; yalnızca sayfa kodunda hata (Nam
 import runpy
 import sys
 import types
-from contextlib import contextmanager
 from datetime import date
 
 from tests.fake_supabase import FakeClient
@@ -190,8 +189,8 @@ if __name__ == "__main__":
     n0 = len(repo.personnel())
     st_, _ = run_page("pages/2_personel.py", repo, press={"kişiyi içe aktar"}, upload=Up())
     print("toplu yukleme:", st_, "eklenen:", len(repo.personnel()) - n0)
-    # şablondaki AHMET YILMAZ örnek veride zaten var -> atlanır, yalnızca MEHMET KAYA eklenir
-    assert len(repo.personnel()) - n0 == 1
+    # şablondaki AHMET YILMAZ örnek veride zaten var -> atlanır; MEHMET KAYA ve grupçu ALİ YAĞCI eklenir
+    assert len(repo.personnel()) - n0 == 2
     victim = next(p_["id"] for p_ in repo.personnel() if p_["full_name"] == "AHMET YILMAZ")
     repo.delete_person(victim)
     assert victim not in [p_["id"] for p_ in repo.personnel()]
