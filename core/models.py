@@ -72,6 +72,16 @@ class Assignment:
     work_date: date
 
 
+@dataclass(frozen=True)
+class PersonFlag:
+    """Yönetici tarafından işaretlenen sorun. Yalnızca UYARI verir; adayı elemez, puanı değiştirmez."""
+    person_id: int
+    against_person_id: Optional[int]   # sorun yaşanan amir (personel); bilinmiyorsa None
+    flagger_user: str                  # işaretleyen yönetici (kullanıcı adı)
+    note: str = ""
+    active: bool = True
+
+
 @dataclass
 class Context:
     """Kuralların ihtiyaç duyduğu tüm veri (tek seferde yüklenir)."""
@@ -81,6 +91,9 @@ class Context:
     calendar: HolidayCalendar
     leaves: list = field(default_factory=list)
     opinions: list = field(default_factory=list)
+    person_scores: dict = field(default_factory=dict)    # person_id -> {kriter: 1-5} (pörtföy sahibi girer)
+    vetoed_ids: set = field(default_factory=set)         # pörtföy sahibinin vetoladığı personel (önerilmez)
+    person_flags: list = field(default_factory=list)     # [PersonFlag] sorun uyarıları
     assignments: list = field(default_factory=list)
     ship_machines: dict = field(default_factory=dict)  # ship_id -> {machine_type_id}
     history: dict = field(default_factory=dict)        # person_id -> {ship_id}
